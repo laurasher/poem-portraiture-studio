@@ -2,11 +2,11 @@ const NS = 'http://www.w3.org/2000/svg';
 const $ = (selector) => document.querySelector(selector);
 const colors = ['#d77f66', '#e3b75d', '#879e7c', '#9faec1', '#c5a1a0', '#657e6c', '#e6caa7'];
 const defaultText = `The sun finds the garden, and the garden finds the light.
-Soft petals open to the morning, soft shadows dance in the light.
-The wind carries a little song through the garden.
+Soft petals open to the morning, shadows dance in the light.
+The wind carries a song through the garden.
 The moon finds the ocean, and the ocean finds the sky.
 Blue waves dance under the moon, blue dreams drift through the night.
-The wind carries a little dream across the ocean.
+The wind carries a dream across the ocean.
 We gather light, we gather dreams, we find a place to bloom.`;
 const builtins = [
   { id: 'sunburst', name: 'Sunburst', markup: '<path d="M0-48 7-25 23-42 22-18 44-24 30-7 49 1 29 8 43 26 21 19 22 43 7 26 0 49-7 26-23 42-21 19-44 25-30 7-49 0-29-8-43-25-21-19-22-43-7-26Z"/>' },
@@ -134,24 +134,36 @@ function renderPlot() {
   });
   $('#pair-count').textContent = `${String(state.items.length).padStart(2, '0')} WORDS`;
   $('#canvas-count').textContent = `${state.items.length} WORDS PLACED`;
+  $('#sidebar-word-count').textContent = state.items.length;
 }
 
 function renderMappings() {
-  const list = $('#mapping-list'); list.replaceChildren();
-  state.items.forEach((item, index) => {
-    const row = document.createElement('div'); row.className = `mapping-row${state.selected.includes(index) ? ' selected' : ''}`;
-    row.setAttribute('role', 'button'); row.tabIndex = 0;
-    const thumb = document.createElement('span'); thumb.className = 'mapping-thumb'; thumb.appendChild(shapeNode(shapeById(item.shape), item.color));
-    // Put the shape in an SVG viewport for the sidebar preview.
-    const preview = svgElement('svg', { viewBox: '-50 -50 100 100' }); preview.appendChild(thumb.firstChild); thumb.appendChild(preview);
-    const word = document.createElement('span'); word.className = 'mapping-word'; word.textContent = item.word;
-    const arrow = document.createElement('span'); arrow.className = 'mapping-arrow'; arrow.textContent = '→';
-    const name = document.createElement('span'); name.className = 'mapping-name'; name.textContent = shapeById(item.shape).name;
-    row.append(thumb, word, arrow, name);
-    row.addEventListener('click', (event) => select(index, event.shiftKey || event.metaKey || event.ctrlKey));
-    row.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(index, event.shiftKey); } });
-    list.appendChild(row);
-  });
+  const renderList = (list) => {
+    list.replaceChildren();
+    state.items.forEach((item, index) => {
+      const row = document.createElement('div'); row.className = `mapping-row${state.selected.includes(index) ? ' selected' : ''}`;
+      const thumb = document.createElement('span'); thumb.className = 'mapping-thumb';
+      const preview = svgElement('svg', { viewBox: '-50 -50 100 100' }); preview.appendChild(shapeNode(shapeById(item.shape), item.color)); thumb.appendChild(preview);
+      const word = document.createElement('button'); word.className = 'mapping-word'; word.type = 'button'; word.textContent = item.word;
+      word.setAttribute('aria-label', `Select ${item.word}`);
+      word.addEventListener('click', (event) => { event.stopPropagation(); select(index, event.shiftKey || event.metaKey || event.ctrlKey); });
+      const arrow = document.createElement('span'); arrow.className = 'mapping-arrow'; arrow.textContent = '→';
+      const shapeSelect = document.createElement('select'); shapeSelect.className = 'mapping-shape-select';
+      shapeSelect.setAttribute('aria-label', `Shape for ${item.word}`);
+      shapes.forEach((shape) => {
+        const option = document.createElement('option'); option.value = shape.id; option.textContent = shape.name;
+        shapeSelect.appendChild(option);
+      });
+      shapeSelect.value = item.shape;
+      shapeSelect.addEventListener('click', (event) => event.stopPropagation());
+      shapeSelect.addEventListener('change', () => { item.shape = shapeSelect.value; save(); render(); });
+      row.append(thumb, word, arrow, shapeSelect);
+      list.appendChild(row);
+    });
+  };
+  renderList($('#mapping-list'));
+  renderList($('#mapping-list-expanded'));
+  $('#expanded-pair-count').textContent = `${state.items.length} words`;
 }
 
 function renderProperties() {
@@ -246,7 +258,7 @@ function exportArtwork(format) {
   clone.querySelectorAll('[tabindex], [role], [aria-label]').forEach((element) => { element.removeAttribute('tabindex'); element.removeAttribute('role'); element.removeAttribute('aria-label'); });
   const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
-  function download(href, extension) { const link = document.createElement('a'); link.href = href; link.download = `form-and-field.${extension}`; link.click(); }
+  function download(href, extension) { const link = document.createElement('a'); link.href = href; link.download = `poem-portraiture.${extension}`; link.click(); }
   if (format === 'svg') { download(url, 'svg'); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   else {
     const image = new Image();
@@ -276,7 +288,13 @@ $('#word-a').addEventListener('change', renderSimilarity); $('#word-b').addEvent
 $('#plot').addEventListener('click', () => { state.selected = []; render(); });
 $('#clear-selection').addEventListener('click', () => { state.selected = []; render(); });
 $('#select-all').addEventListener('click', () => { state.selected = state.items.map((_, index) => index); render(); });
-$('#randomize').addEventListener('click', () => { state.items.forEach((item) => { item.shape = shapes[Math.floor(Math.random() * shapes.length)].id; }); save(); render(); });
+function randomizePairings() { state.items.forEach((item) => { item.shape = shapes[Math.floor(Math.random() * shapes.length)].id; }); save(); render(); }
+$('#randomize').addEventListener('click', randomizePairings);
+$('#expanded-randomize').addEventListener('click', randomizePairings);
+$('#expand-pairings').addEventListener('click', () => {
+  $('#pairings-dialog').showModal();
+  $('#pairings-dialog').querySelector('.mapping-shape-select')?.focus();
+});
 $('#shape-select').addEventListener('change', (event) => updateSelected('shape', event.target.value));
 ['scale', 'rotation', 'opacity'].forEach((key) => $(`#${key}`).addEventListener('input', (event) => updateSelected(key, Number(event.target.value))));
 $('#color').addEventListener('input', (event) => updateSelected('color', event.target.value));

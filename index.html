@@ -3,41 +3,40 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Form &amp; Field — Word to form studio</title>
+  <title>Poem Portraiture</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="Form and Field home"><span class="brand-mark">✳</span><span>form<span class="brand-and">&amp;</span>field<small>WORD TO FORM STUDIO</small></span></a>
+    <a class="brand" href="#" aria-label="Poem Portraiture"><span class="brand-mark">✳</span><span>Poem Portraiture<small>WORD PORTRAIT STUDIO</small></span></a>
     <div class="top-divider"></div>
-    <div class="project"><span class="project-icon">✳</span><span><strong>Untitled composition</strong><small>YOUR CREATIVE WORKSPACE</small></span><span class="chevron">⌄</span></div>
+    <div class="project"><span class="project-icon">✳</span><span><strong>Untitled composition</strong><small>STUDIO</small></span><span class="chevron">⌄</span></div>
     <div class="top-actions"><span class="saved"><span>●</span> Saved locally</span><button class="button button-outline" id="reset-btn">↺ <span>Reset</span></button><button class="button button-dark" id="export-open">↗ <span>Export artwork</span></button></div>
   </header>
 
   <main class="workspace">
     <aside class="left-panel">
-      <div class="panel-intro"><div class="eyebrow"><span class="dot"></span> YOUR WORKSPACE</div><h2>Make something<br><em>meaningful.</em></h2><p>Turn language into a visual world.</p></div>
+      <div class="panel-intro"><div class="eyebrow"><span class="dot"></span> STUDIO</div><h2>Poem<br><em>Portraiture</em></h2></div>
       <div class="section-label">YOUR PROCESS <span>01 — 03</span></div>
       <nav class="steps" aria-label="Studio sections">
-        <button class="step" data-panel="text"><span class="step-number">01</span><span><b>Text &amp; embedding</b><small>Start with your words</small></span><span class="step-arrow">↗</span></button>
-        <button class="step active" data-panel="studio"><span class="step-number">02</span><span><b>Shape studio</b><small>Compose your artwork</small></span><span class="step-arrow">↗</span></button>
-        <button class="step" data-panel="library"><span class="step-number">03</span><span><b>Shape library</b><small>Manage your shapes</small></span><span class="step-arrow">↗</span></button>
+        <button class="step" data-panel="text"><span class="step-number">01</span><span><b>Text &amp; embedding</b><small>Corpus and vectors</small></span><span class="step-arrow">↗</span></button>
+        <button class="step active" data-panel="studio"><span class="step-number">02</span><span><b>Shape studio</b><small>Arrange word shapes</small></span><span class="step-arrow">↗</span></button>
+        <button class="step" data-panel="library"><span class="step-number">03</span><span><b>Shape library</b><small>Manage SVG shapes</small></span><span class="step-arrow">↗</span></button>
       </nav>
-      <div class="sidebar-section mappings-head"><div class="section-label">WORD PAIRINGS <span id="pair-count"></span></div><p>Words meet shapes, right here.</p><button id="randomize" class="randomize">✧ &nbsp; Randomize pairings <span>↻</span></button></div>
+      <div class="sidebar-section mappings-head"><div class="section-label">WORD PAIRINGS <span id="pair-count"></span><button class="expand-pairings" id="expand-pairings" aria-label="Expand word pairings" title="Expand word pairings">⛶</button></div><button id="randomize" class="randomize">Randomize pairings <span>↻</span></button></div>
       <div class="mapping-list" id="mapping-list"></div>
-      <div class="sidebar-foot"><span class="help-icon">?</span><span>Made for curious minds.<br><b>Let your words wander.</b></span><span>✳</span></div>
+      <div class="sidebar-foot"><span id="sidebar-word-count"></span><span>WORDS IN COMPOSITION</span></div>
     </aside>
 
     <section class="center">
-      <div class="center-heading"><div><div class="eyebrow"><span class="dot"></span> THE CREATIVE SPACE</div><h1>Shape studio <span>✳</span></h1><p>Where your words take on a shape of their own.</p></div><button class="button button-light" id="text-shortcut">✎ &nbsp; Edit your text</button></div>
+      <div class="center-heading"><div><div class="eyebrow"><span class="dot"></span> WORD EMBEDDING</div><h1>Shape studio</h1><p>Arrange shapes at their word-vector positions.</p></div><button class="button button-light" id="text-shortcut">✎ &nbsp; Edit your text</button></div>
       <div class="canvas-toolbar"><div><span class="toolbar-active">✥</span><span class="toolbar-separator"></span><strong>Composition</strong><span class="toolbar-muted"> / &nbsp; 2D embedding</span></div><div><span class="canvas-hint">Select a shape to edit</span><span class="toolbar-separator"></span><button id="select-all">Select all</button></div></div>
-      <div class="artboard-wrap"><div class="artboard" id="artboard"><div class="artboard-corner top-left"></div><div class="artboard-corner top-right"></div><div class="artboard-corner bottom-left"></div><div class="artboard-corner bottom-right"></div><div class="artboard-label">YOUR COMPOSITION <span>✳</span></div><svg id="plot" viewBox="0 0 800 600" aria-label="Word embedding composition"></svg><div class="axis-label axis-x">DIMENSION 01 →</div><div class="axis-label axis-y">DIMENSION 02 →</div><div class="canvas-note">A LITTLE SPACE FOR BIG IDEAS &nbsp; ✳</div></div></div>
-      <div class="canvas-footer"><span><span class="dot"></span> LIVE COMPOSITION</span><span id="canvas-count"></span><span>MADE WITH WORDS &amp; A LITTLE WONDER &nbsp; ✳</span></div>
-      <div class="bottom-tip"><span>✺</span><p><strong>A little creative note</strong><br>Select a shape to make it yours. Shift-click to select more, or shuffle the pairings to discover something new.</p><span>✳</span></div>
+      <div class="artboard-wrap"><div class="artboard" id="artboard"><div class="artboard-corner top-left"></div><div class="artboard-corner top-right"></div><div class="artboard-corner bottom-left"></div><div class="artboard-corner bottom-right"></div><div class="artboard-label">COMPOSITION</div><svg id="plot" viewBox="0 0 800 600" aria-label="Word embedding composition"></svg><div class="axis-label axis-x">DIMENSION 01 →</div><div class="axis-label axis-y">DIMENSION 02 →</div></div></div>
+      <div class="canvas-footer"><span><span class="dot"></span> LIVE COMPOSITION</span><span id="canvas-count"></span></div>
     </section>
 
     <aside class="right-panel">
-      <div class="right-heading"><div class="eyebrow"><span class="dot"></span> MAKE IT YOURS</div><h2>Properties <span>✳</span></h2><p>Fine-tune the details.</p></div>
+      <div class="right-heading"><div class="eyebrow"><span class="dot"></span> SELECTED SHAPES</div><h2>Properties</h2><p>Edit appearance settings.</p></div>
       <div class="selection-card"><span class="selection-icon">✳</span><span><small>YOUR SELECTION</small><strong id="selection-title">No shape selected</strong></span><button id="clear-selection" aria-label="Clear selection">×</button></div>
       <div class="property-body" id="property-body">
         <div class="control-heading">APPEARANCE <span>✧</span></div>
@@ -45,17 +44,17 @@
         <div class="range-control"><label for="scale">Scale <output id="scale-value">100%</output></label><input id="scale" type="range" min="25" max="200" value="100"></div>
         <div class="range-control"><label for="rotation">Rotation <output id="rotation-value">0°</output></label><input id="rotation" type="range" min="-180" max="180" value="0"></div>
         <div class="range-control"><label for="opacity">Opacity <output id="opacity-value">100%</output></label><input id="opacity" type="range" min="0" max="100" value="100"></div>
-        <div class="color-heading">Color <span>MAKE IT POP</span></div><div class="palette" id="palette"></div><label class="custom-color"><input id="color" type="color" value="#d97961"> Custom color <span>＋</span></label>
+        <div class="color-heading">Color</div><div class="palette" id="palette"></div><label class="custom-color"><input id="color" type="color" value="#d97961"> Custom color</label>
       </div>
-      <div class="mini-section"><div class="control-heading">EMBEDDING MAP <span>↗</span></div><p>A little map of your words.</p><svg id="mini-map" viewBox="0 0 240 130" aria-label="Embedding navigation map"></svg><div class="mini-legend"><span><i></i> WORD POSITION</span><span>2D SPACE</span></div><button class="text-link" id="similarity-open">Explore word similarity <span>↗</span></button></div>
-      <div class="right-foot">✳ <span>CREATE WITH INTENTION</span></div>
+      <div class="mini-section"><div class="control-heading">EMBEDDING MAP <span>↗</span></div><p>Word positions in 2D space.</p><svg id="mini-map" viewBox="0 0 240 130" aria-label="Embedding navigation map"></svg><div class="mini-legend"><span><i></i> WORD POSITION</span><span>2D SPACE</span></div><button class="text-link" id="similarity-open">Word similarity <span>↗</span></button></div>
     </aside>
   </main>
 
-  <dialog id="text-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> STEP 01</div><h2>It starts with words<span>✳</span></h2><p>Bring your own text. We’ll find the connections.</p></div><button class="close-dialog" aria-label="Close">×</button></div><label class="dialog-label" for="corpus">YOUR TEXT CORPUS</label><textarea id="corpus" placeholder="Paste or write your text here..."></textarea><div class="dialog-note">Words that appear in similar contexts are placed closer together. Up to 180 unique words are used.</div><div class="dialog-actions"><span id="text-status"></span><button class="button button-dark" id="generate">Create embedding &nbsp; ↗</button></div></dialog>
-  <dialog id="library-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> STEP 03</div><h2>Your shape library<span>✳</span></h2><p>A collection of little possibilities.</p></div><button class="close-dialog" aria-label="Close">×</button></div><div class="library-grid" id="library-grid"></div><label class="upload-button">＋ &nbsp; Upload SVG shapes<input type="file" id="upload" accept=".svg,image/svg+xml" multiple hidden></label><p class="dialog-note">Uploaded shapes are stored in this browser. Simple SVG paths and shapes work best.</p><p id="upload-status" class="dialog-note"></p></dialog>
-  <dialog id="similarity-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> EXPLORE CONNECTIONS</div><h2>Word similarity<span>✳</span></h2><p>Compare the direction of two word vectors.</p></div><button class="close-dialog" aria-label="Close">×</button></div><div class="compare-fields"><label>FIRST WORD<select id="word-a"></select></label><span>↔</span><label>SECOND WORD<select id="word-b"></select></label></div><div class="similarity-result"><small>COSINE SIMILARITY</small><strong id="similarity-value">—</strong><p>Calculated from the two-dimensional embedding vectors.</p></div></dialog>
-  <dialog id="export-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> TAKE IT WITH YOU</div><h2>Export artwork<span>✳</span></h2><p>Your composition, ready for the world.</p></div><button class="close-dialog" aria-label="Close">×</button></div><div class="export-options"><button id="export-svg"><b>SVG</b><span>Scalable vector artwork<small>Transparent background</small></span>↗</button><button id="export-png"><b>PNG</b><span>High-resolution image<small>Transparent background</small></span>↗</button></div></dialog>
+  <dialog id="pairings-dialog" class="pairings-dialog"><div class="pairings-dialog-head"><div><div class="eyebrow"><span class="dot"></span> WORD PAIRINGS</div><h2>Pair words with shapes</h2><p id="expanded-pair-count"></p></div><div class="pairings-dialog-actions"><button id="expanded-randomize" class="button button-outline">Randomize</button><button class="close-dialog" aria-label="Close">×</button></div></div><div class="mapping-list expanded-mapping-list" id="mapping-list-expanded"></div></dialog>
+  <dialog id="text-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> STEP 01</div><h2>Text embedding</h2><p>Generate a 2D embedding from a text corpus.</p></div><button class="close-dialog" aria-label="Close">×</button></div><label class="dialog-label" for="corpus">YOUR TEXT CORPUS</label><textarea id="corpus" placeholder="Paste or write your text here..."></textarea><div class="dialog-note">Words that appear in similar contexts are placed closer together. Up to 180 unique words are used.</div><div class="dialog-actions"><span id="text-status"></span><button class="button button-dark" id="generate">Create embedding &nbsp; ↗</button></div></dialog>
+  <dialog id="library-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> STEP 03</div><h2>Shape library</h2><p>Manage uploaded SVG shapes.</p></div><button class="close-dialog" aria-label="Close">×</button></div><div class="library-grid" id="library-grid"></div><label class="upload-button">＋ &nbsp; Upload SVG shapes<input type="file" id="upload" accept=".svg,image/svg+xml" multiple hidden></label><p class="dialog-note">Uploaded shapes are stored in this browser. Simple SVG paths and shapes work best.</p><p id="upload-status" class="dialog-note"></p></dialog>
+  <dialog id="similarity-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> WORD SIMILARITY</div><h2>Compare word vectors</h2><p>Compare the direction of two word vectors.</p></div><button class="close-dialog" aria-label="Close">×</button></div><div class="compare-fields"><label>FIRST WORD<select id="word-a"></select></label><span>↔</span><label>SECOND WORD<select id="word-b"></select></label></div><div class="similarity-result"><small>COSINE SIMILARITY</small><strong id="similarity-value">—</strong><p>Calculated from the two-dimensional embedding vectors.</p></div></dialog>
+  <dialog id="export-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> EXPORT</div><h2>Export artwork</h2><p>SVG or high-resolution PNG with transparent background.</p></div><button class="close-dialog" aria-label="Close">×</button></div><div class="export-options"><button id="export-svg"><b>SVG</b><span>Scalable vector artwork<small>Transparent background</small></span>↗</button><button id="export-png"><b>PNG</b><span>High-resolution image<small>Transparent background</small></span>↗</button></div></dialog>
   <script src="app.js"></script>
 </body>
 </html>
