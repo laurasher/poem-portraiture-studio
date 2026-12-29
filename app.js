@@ -233,8 +233,8 @@ function sanitizeSvg(text, name) {
     [...element.children].forEach((child) => { const safe = clean(child); if (safe) result.appendChild(safe); });
     return result;
   }
-  const nested = svgElement('svg', { x: '-50', y: '-50', width: '100', height: '100', viewBox: values.join(' ') });
-  [...root.children].forEach((child) => { const safe = clean(child); if (safe) nested.appendChild(safe); });
+  const nested = clean(root);
+  Object.entries({ x: '-50', y: '-50', width: '100', height: '100', viewBox: values.join(' ') }).forEach(([key, value]) => nested.setAttribute(key, value));
   if (!nested.children.length) throw new Error('No supported shapes found in SVG.');
   return { id: `upload-${crypto.randomUUID()}`, name: name.replace(/\.svg$/i, '').slice(0, 32) || 'Uploaded shape', markup: new XMLSerializer().serializeToString(nested) };
 }
@@ -302,7 +302,7 @@ try {
     state.corpus = stored.corpus; state.items = stored.items;
     // Re-sanitize stored uploads before inserting them into the document.
     state.uploads = (Array.isArray(stored.uploads) ? stored.uploads : []).flatMap((upload) => {
-      try { const safe = sanitizeSvg(`<svg xmlns="${NS}" viewBox="-50 -50 100 100">${upload.markup}</svg>`, upload.name); return [{ ...safe, id: upload.id }]; } catch { return []; }
+      try { const safe = sanitizeSvg(upload.markup, upload.name); return [{ ...safe, id: upload.id }]; } catch { return []; }
     });
     shapes = [...builtins, ...state.uploads];
   }
