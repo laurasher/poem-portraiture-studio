@@ -1,0 +1,312 @@
+const NS = 'http://www.w3.org/2000/svg';
+const $ = (selector) => document.querySelector(selector);
+const colors = ['#d77f66', '#e3b75d', '#879e7c', '#9faec1', '#c5a1a0', '#657e6c', '#e6caa7'];
+const defaultText = `The sun finds the garden, and the garden finds the light.
+Soft petals open to the morning, soft shadows dance in the light.
+The wind carries a little song through the garden.
+The moon finds the ocean, and the ocean finds the sky.
+Blue waves dance under the moon, blue dreams drift through the night.
+The wind carries a little dream across the ocean.
+We gather light, we gather dreams, we find a place to bloom.`;
+const builtins = [
+  { id: 'sunburst', name: 'Sunburst', markup: '<path d="M0-48 7-25 23-42 22-18 44-24 30-7 49 1 29 8 43 26 21 19 22 43 7 26 0 49-7 26-23 42-21 19-44 25-30 7-49 0-29-8-43-25-21-19-22-43-7-26Z"/>' },
+  { id: 'flower', name: 'Bloom', markup: '<path d="M0-13C-17-44-44-24-20-4-48 4-36 35-10 20-6 49 25 48 20 18 47 28 51-5 22-9 37-34 10-46 0-13Z"/>' },
+  { id: 'circle', name: 'Full circle', markup: '<circle r="42"/>' },
+  { id: 'arch', name: 'Half moon', markup: '<path d="M-43 0a43 43 0 0 1 86 0v38h-86Z"/>' },
+  { id: 'diamond', name: 'Diamond', markup: '<path d="M0-48 39 0 0 48-39 0Z"/>' },
+  { id: 'asterisk', name: 'Asterisk', markup: '<path d="M-8-46h16l-2 28 19-21 12 11-22 20 30-2V7l-30-2 22 20-12 12L6 15l2 31H-8l2-31-19 22-12-12L-15 5l-30 2V-10l30 2-22-20 12-11 19 21Z"/>' },
+  { id: 'leaf', name: 'Leaf', markup: '<path d="M-40 39C-43-16-16-43 40-40 43 15 15 43-40 39Z"/>' },
+  { id: 'cross', name: 'Plus', markup: '<path d="M-13-43h26v30h30v26H13v30h-26V13h-30v-26h30Z"/>' },
+  { id: 'spark', name: 'Spark', markup: '<path d="M0-49C4-18 18-4 49 0 18 4 4 18 0 49-4 18-18 4-49 0-18-4-4-18 0-49Z"/>' },
+  { id: 'ring', name: 'Orbit', markup: '<path fill-rule="evenodd" d="M0-44a44 44 0 1 0 0 88 44 44 0 0 0 0-88Zm0 17a27 27 0 1 1 0 54 27 27 0 0 1 0-54Z"/>' },
+  { id: 'wave', name: 'Ripple', markup: '<path d="M-45-26c22-24 35 24 55 0s32 3 35 0v20c-4 3-16-24-35 0S-23-30-45-6Zm0 31c22-24 35 24 55 0s32 3 35 0v20c-4 3-16-24-35 0s-33-24-55 0Z"/>' },
+  { id: 'petals', name: 'Four petals', markup: '<path d="M0 0C-37-2-36-43-15-43-2-43 0-22 0 0 2-37 43-36 43-15 43-2 22 0 0 0c37 2 36 43 15 43C2 43 0 22 0 0c-2 37-43 36-43 15C-43 2-22 0 0 0Z"/>' }
+];
+
+let state = { corpus: defaultText, items: [], uploads: [], selected: [] };
+let shapes = [...builtins];
+const svgElement = (name, attributes = {}) => {
+  const el = document.createElementNS(NS, name);
+  Object.entries(attributes).forEach(([key, value]) => el.setAttribute(key, value));
+  return el;
+};
+
+function save() {
+  try { localStorage.setItem('form-field-studio', JSON.stringify({ corpus: state.corpus, items: state.items, uploads: state.uploads })); }
+  catch { $('.saved').textContent = 'Local storage unavailable'; }
+}
+
+function shapeById(id) { return shapes.find((shape) => shape.id === id) || builtins[0]; }
+function shapeNode(shape, color) {
+  const node = svgElement('g', { fill: color, color });
+  const parsed = new DOMParser().parseFromString(`<svg xmlns="${NS}">${shape.markup}</svg>`, 'image/svg+xml');
+  [...parsed.documentElement.children].forEach((child) => node.appendChild(document.importNode(child, true)));
+  return node;
+}
+
+// Project a positive-PMI word/context matrix onto two principal directions.
+function embed(text) {
+  const tokens = (text.toLocaleLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || []);
+  const counts = new Map();
+  tokens.forEach((word) => counts.set(word, (counts.get(word) || 0) + 1));
+  const words = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a)).slice(0, 180);
+  if (words.length < 2) throw new Error('Please enter at least two different words.');
+  const index = new Map(words.map((word, i) => [word, i]));
+  const n = words.length;
+  const matrix = Array.from({ length: n }, () => new Float64Array(n));
+  tokens.forEach((word, position) => {
+    const i = index.get(word);
+    if (i === undefined) return;
+    for (let offset = -3; offset <= 3; offset++) {
+      if (!offset) continue;
+      const j = index.get(tokens[position + offset]);
+      if (j !== undefined && i !== j) matrix[i][j] += 1 / Math.abs(offset);
+    }
+  });
+  const totals = matrix.map((row) => row.reduce((sum, value) => sum + value, 0));
+  const total = totals.reduce((sum, value) => sum + value, 0);
+  const vectors = matrix.map((row, i) => Float64Array.from(row, (value, j) => value && totals[i] && totals[j] ? Math.max(0, Math.log(value * total / (totals[i] * totals[j]))) : 0));
+  const means = Array.from({ length: n }, (_, j) => vectors.reduce((sum, row) => sum + row[j], 0) / n);
+  vectors.forEach((row) => row.forEach((value, j) => { row[j] = value - means[j]; }));
+  const axes = [];
+  for (let axis = 0; axis < 2; axis++) {
+    let direction = Float64Array.from({ length: n }, (_, i) => Math.sin((i + 1) * (axis + 1) * 1.7));
+    for (let iteration = 0; iteration < 45; iteration++) {
+      const next = new Float64Array(n);
+      vectors.forEach((row) => {
+        const dot = row.reduce((sum, value, j) => sum + value * direction[j], 0);
+        row.forEach((value, j) => { next[j] += value * dot; });
+      });
+      axes.forEach((previous) => {
+        const dot = next.reduce((sum, value, j) => sum + value * previous[j], 0);
+        next.forEach((value, j) => { next[j] = value - dot * previous[j]; });
+      });
+      const length = Math.hypot(...next);
+      if (length < 1e-10) { direction = new Float64Array(n); break; }
+      direction = Float64Array.from(next, (value) => value / length);
+    }
+    axes.push(direction);
+  }
+  const coordinates = vectors.map((row) => axes.map((axis) => row.reduce((sum, value, j) => sum + value * axis[j], 0)));
+  const max = Math.max(...coordinates.flat().map(Math.abs), 1e-10);
+  return words.map((word, i) => ({ word, x: coordinates[i][0] / max, y: coordinates[i][1] / max, shape: builtins[i % builtins.length].id, color: colors[i % colors.length], scale: 100, rotation: 0, opacity: 100 }));
+}
+
+function generate() {
+  try {
+    const items = embed($('#corpus').value);
+    state.corpus = $('#corpus').value;
+    state.items = items;
+    state.selected = [];
+    $('#text-status').textContent = '';
+    save(); render();
+    $('#text-dialog').close();
+  } catch (error) { $('#text-status').textContent = error.message; }
+}
+
+function point(item) { return { x: 400 + item.x * 295, y: 300 - item.y * 215 }; }
+function select(index, additive = false) {
+  if (additive) state.selected = state.selected.includes(index) ? state.selected.filter((i) => i !== index) : [...state.selected, index];
+  else state.selected = [index];
+  render();
+}
+
+function renderPlot() {
+  const plot = $('#plot'); plot.replaceChildren();
+  const mini = $('#mini-map'); mini.replaceChildren();
+  state.items.forEach((item, index) => {
+    const p = point(item);
+    const group = svgElement('g', { class: `plot-shape${state.selected.includes(index) ? ' selected' : ''}`, transform: `translate(${p.x} ${p.y})`, tabindex: '0', role: 'button', 'aria-label': `${item.word}: ${shapeById(item.shape).name}` });
+    const art = svgElement('g', { transform: `rotate(${item.rotation}) scale(${item.scale / 100 * 0.75})`, opacity: item.opacity / 100 });
+    art.appendChild(shapeNode(shapeById(item.shape), item.color));
+    group.appendChild(art);
+    group.appendChild(svgElement('circle', { class: 'selection-ring', r: Math.max(23, item.scale * .4) + 6 }));
+    const label = svgElement('text', { class: 'word-label', x: '0', y: Math.max(23, item.scale * .4) + 17, 'text-anchor': 'middle' });
+    label.textContent = item.word;
+    group.appendChild(label);
+    group.addEventListener('click', (event) => { event.stopPropagation(); select(index, event.shiftKey || event.metaKey || event.ctrlKey); });
+    group.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(index, event.shiftKey); } });
+    plot.appendChild(group);
+    const dot = svgElement('circle', { class: 'mini-dot', cx: 120 + item.x * 98, cy: 65 - item.y * 50, r: state.selected.includes(index) ? 4 : 2.5, fill: item.color, tabindex: '0', 'aria-label': item.word });
+    dot.addEventListener('click', () => select(index));
+    dot.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') select(index); });
+    mini.appendChild(dot);
+  });
+  $('#pair-count').textContent = `${String(state.items.length).padStart(2, '0')} WORDS`;
+  $('#canvas-count').textContent = `${state.items.length} WORDS PLACED`;
+}
+
+function renderMappings() {
+  const list = $('#mapping-list'); list.replaceChildren();
+  state.items.forEach((item, index) => {
+    const row = document.createElement('div'); row.className = `mapping-row${state.selected.includes(index) ? ' selected' : ''}`;
+    row.setAttribute('role', 'button'); row.tabIndex = 0;
+    const thumb = document.createElement('span'); thumb.className = 'mapping-thumb'; thumb.appendChild(shapeNode(shapeById(item.shape), item.color));
+    // Put the shape in an SVG viewport for the sidebar preview.
+    const preview = svgElement('svg', { viewBox: '-50 -50 100 100' }); preview.appendChild(thumb.firstChild); thumb.appendChild(preview);
+    const word = document.createElement('span'); word.className = 'mapping-word'; word.textContent = item.word;
+    const arrow = document.createElement('span'); arrow.className = 'mapping-arrow'; arrow.textContent = '→';
+    const name = document.createElement('span'); name.className = 'mapping-name'; name.textContent = shapeById(item.shape).name;
+    row.append(thumb, word, arrow, name);
+    row.addEventListener('click', (event) => select(index, event.shiftKey || event.metaKey || event.ctrlKey));
+    row.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(index, event.shiftKey); } });
+    list.appendChild(row);
+  });
+}
+
+function renderProperties() {
+  const items = state.selected.map((index) => state.items[index]).filter(Boolean);
+  const first = items[0];
+  $('#selection-title').textContent = items.length > 1 ? `${items.length} shapes selected` : first ? first.word : 'No shape selected';
+  $('#property-body').style.opacity = first ? '1' : '.45';
+  $('#property-body').querySelectorAll('input, select, button').forEach((el) => { el.disabled = !first; });
+  const selectBox = $('#shape-select'); selectBox.replaceChildren();
+  shapes.forEach((shape) => { const option = document.createElement('option'); option.value = shape.id; option.textContent = shape.name; selectBox.appendChild(option); });
+  if (first) {
+    selectBox.value = first.shape;
+    ['scale', 'rotation', 'opacity'].forEach((key) => { $(`#${key}`).value = first[key]; $(`#${key}-value`).textContent = `${first[key]}${key === 'rotation' ? '°' : '%'}`; });
+    $('#color').value = first.color;
+  }
+  const palette = $('#palette'); palette.replaceChildren();
+  colors.forEach((color) => {
+    const swatch = document.createElement('button'); swatch.className = `swatch${first && first.color === color ? ' active' : ''}`;
+    swatch.style.background = color; swatch.disabled = !first; swatch.setAttribute('aria-label', `Set color to ${color}`);
+    swatch.addEventListener('click', () => updateSelected('color', color)); palette.appendChild(swatch);
+  });
+}
+
+function renderLibrary() {
+  const grid = $('#library-grid'); grid.replaceChildren();
+  shapes.forEach((shape) => {
+    const item = document.createElement('div'); item.className = 'library-item';
+    const preview = svgElement('svg', { viewBox: '-50 -50 100 100' }); preview.appendChild(shapeNode(shape, '#849b7c'));
+    const name = document.createElement('span'); name.textContent = shape.name; item.append(preview, name);
+    if (!builtins.some((builtin) => builtin.id === shape.id)) {
+      const remove = document.createElement('button'); remove.textContent = '×'; remove.setAttribute('aria-label', `Remove ${shape.name}`);
+      remove.addEventListener('click', () => {
+        state.uploads = state.uploads.filter((upload) => upload.id !== shape.id);
+        shapes = [...builtins, ...state.uploads]; state.items.forEach((entry) => { if (entry.shape === shape.id) entry.shape = builtins[0].id; });
+        save(); render();
+      }); item.appendChild(remove);
+    }
+    grid.appendChild(item);
+  });
+}
+
+function renderSimilarity() {
+  ['word-a', 'word-b'].forEach((id, position) => {
+    const selectBox = $(`#${id}`); const previous = selectBox.value;
+    selectBox.replaceChildren();
+    state.items.forEach((item) => { const option = document.createElement('option'); option.value = item.word; option.textContent = item.word; selectBox.appendChild(option); });
+    if (state.items.some((item) => item.word === previous)) selectBox.value = previous;
+    else selectBox.selectedIndex = Math.min(position, state.items.length - 1);
+  });
+  const a = state.items.find((item) => item.word === $('#word-a').value), b = state.items.find((item) => item.word === $('#word-b').value);
+  const denominator = a && b ? Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y) : 0;
+  $('#similarity-value').textContent = denominator > 1e-10 ? Math.max(-1, Math.min(1, (a.x * b.x + a.y * b.y) / denominator)).toFixed(2) : 'Undefined';
+}
+function render() { renderPlot(); renderMappings(); renderProperties(); renderLibrary(); renderSimilarity(); }
+function updateSelected(key, value) { state.selected.forEach((index) => { state.items[index][key] = value; }); save(); render(); }
+
+function sanitizeSvg(text, name) {
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (root.localName !== 'svg' || doc.querySelector('parsererror')) throw new Error('Invalid SVG file.');
+  let viewBox = root.getAttribute('viewBox');
+  if (!viewBox) {
+    const width = parseFloat(root.getAttribute('width')), height = parseFloat(root.getAttribute('height'));
+    if (!(width > 0 && height > 0)) throw new Error('SVG needs a viewBox or dimensions.');
+    viewBox = `0 0 ${width} ${height}`;
+  }
+  const values = viewBox.trim().split(/[\s,]+/).map(Number);
+  if (values.length !== 4 || values.some((value) => !Number.isFinite(value)) || values[2] <= 0 || values[3] <= 0) throw new Error('Invalid SVG viewBox.');
+  const allowed = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon']);
+  const attributes = new Set(['viewBox', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'width', 'height', 'points', 'transform', 'fill-rule', 'clip-rule', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'fill-opacity', 'stroke-opacity']);
+  function clean(element) {
+    if (!allowed.has(element.localName)) return null;
+    const result = svgElement(element.localName);
+    [...element.attributes].forEach((attribute) => {
+      if (attributes.has(attribute.name) && !/url\s*\(|[<>]/i.test(attribute.value)) result.setAttribute(attribute.name, attribute.value);
+    });
+    if (element.getAttribute('fill') === 'none') result.setAttribute('fill', 'none');
+    if (element.hasAttribute('stroke') && element.getAttribute('stroke') !== 'none') result.setAttribute('stroke', 'currentColor');
+    [...element.children].forEach((child) => { const safe = clean(child); if (safe) result.appendChild(safe); });
+    return result;
+  }
+  const nested = svgElement('svg', { x: '-50', y: '-50', width: '100', height: '100', viewBox: values.join(' ') });
+  [...root.children].forEach((child) => { const safe = clean(child); if (safe) nested.appendChild(safe); });
+  if (!nested.children.length) throw new Error('No supported shapes found in SVG.');
+  return { id: `upload-${crypto.randomUUID()}`, name: name.replace(/\.svg$/i, '').slice(0, 32) || 'Uploaded shape', markup: new XMLSerializer().serializeToString(nested) };
+}
+
+function exportArtwork(format) {
+  const clone = $('#plot').cloneNode(true);
+  clone.setAttribute('xmlns', NS); clone.setAttribute('width', '1600'); clone.setAttribute('height', '1200');
+  clone.querySelectorAll('.word-label, .selection-ring').forEach((element) => element.remove());
+  clone.querySelectorAll('[tabindex], [role], [aria-label]').forEach((element) => { element.removeAttribute('tabindex'); element.removeAttribute('role'); element.removeAttribute('aria-label'); });
+  const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  function download(href, extension) { const link = document.createElement('a'); link.href = href; link.download = `form-and-field.${extension}`; link.click(); }
+  if (format === 'svg') { download(url, 'svg'); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  else {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas'); canvas.width = 1600; canvas.height = 1200;
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((png) => { if (png) { const pngUrl = URL.createObjectURL(png); download(pngUrl, 'png'); setTimeout(() => URL.revokeObjectURL(pngUrl), 1000); } URL.revokeObjectURL(url); }, 'image/png');
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); alert('Could not export this artwork as PNG.'); };
+    image.src = url;
+  }
+  $('#export-dialog').close();
+}
+
+document.querySelectorAll('.step').forEach((button) => button.addEventListener('click', () => {
+  if (button.dataset.panel === 'text') $('#text-dialog').showModal();
+  if (button.dataset.panel === 'library') $('#library-dialog').showModal();
+}));
+document.querySelectorAll('.close-dialog').forEach((button) => button.addEventListener('click', () => button.closest('dialog').close()));
+$('#text-shortcut').addEventListener('click', () => $('#text-dialog').showModal());
+$('#generate').addEventListener('click', generate);
+$('#export-open').addEventListener('click', () => $('#export-dialog').showModal());
+$('#similarity-open').addEventListener('click', () => $('#similarity-dialog').showModal());
+$('#export-svg').addEventListener('click', () => exportArtwork('svg'));
+$('#export-png').addEventListener('click', () => exportArtwork('png'));
+$('#word-a').addEventListener('change', renderSimilarity); $('#word-b').addEventListener('change', renderSimilarity);
+$('#plot').addEventListener('click', () => { state.selected = []; render(); });
+$('#clear-selection').addEventListener('click', () => { state.selected = []; render(); });
+$('#select-all').addEventListener('click', () => { state.selected = state.items.map((_, index) => index); render(); });
+$('#randomize').addEventListener('click', () => { state.items.forEach((item) => { item.shape = shapes[Math.floor(Math.random() * shapes.length)].id; }); save(); render(); });
+$('#shape-select').addEventListener('change', (event) => updateSelected('shape', event.target.value));
+['scale', 'rotation', 'opacity'].forEach((key) => $(`#${key}`).addEventListener('input', (event) => updateSelected(key, Number(event.target.value))));
+$('#color').addEventListener('input', (event) => updateSelected('color', event.target.value));
+$('#reset-btn').addEventListener('click', () => {
+  if (!confirm('Reset the composition to the sample text? Your uploaded shapes will be kept.')) return;
+  state.corpus = defaultText; state.items = embed(defaultText); state.selected = []; $('#corpus').value = state.corpus; save(); render();
+});
+$('#upload').addEventListener('change', async (event) => {
+  const errors = [];
+  for (const file of event.target.files) {
+    try {
+      if (file.size > 1024 * 1024) throw new Error('File must be smaller than 1 MB.');
+      state.uploads.push(sanitizeSvg(await file.text(), file.name));
+    } catch (error) { errors.push(`${file.name}: ${error.message}`); }
+  }
+  shapes = [...builtins, ...state.uploads]; save(); render(); $('#upload-status').textContent = errors.length ? errors.join(' ') : 'Shapes added to your library.';
+  event.target.value = '';
+});
+
+try {
+  const stored = JSON.parse(localStorage.getItem('form-field-studio'));
+  if (stored && Array.isArray(stored.items) && stored.items.length && typeof stored.corpus === 'string') {
+    state.corpus = stored.corpus; state.items = stored.items;
+    // Re-sanitize stored uploads before inserting them into the document.
+    state.uploads = (Array.isArray(stored.uploads) ? stored.uploads : []).flatMap((upload) => {
+      try { const safe = sanitizeSvg(`<svg xmlns="${NS}" viewBox="-50 -50 100 100">${upload.markup}</svg>`, upload.name); return [{ ...safe, id: upload.id }]; } catch { return []; }
+    });
+    shapes = [...builtins, ...state.uploads];
+  }
+} catch { /* Start with the sample if saved data is unavailable. */ }
+if (!state.items.length) state.items = embed(defaultText);
+$('#corpus').value = state.corpus;
+render();
