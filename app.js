@@ -318,6 +318,7 @@ function renderProperties() {
   $('#selection-title').textContent = items.length > 1 ? `${items.length} shapes selected` : first ? first.word : 'No shape selected';
   $('#property-body').style.opacity = first ? '1' : '.45';
   $('#property-body').querySelectorAll('input, select, button').forEach((el) => { el.disabled = !first || (el.id === 'shape-select' && !shapes.length); });
+  $('#select-same-shape').disabled = !first?.shape;
   const selectBox = $('#shape-select'); selectBox.replaceChildren();
   if (!shapes.length) { const option = document.createElement('option'); option.value = ''; option.textContent = 'No shapes in library'; selectBox.appendChild(option); }
   shapes.forEach((shape) => { const option = document.createElement('option'); option.value = shape.id; option.textContent = shape.name; selectBox.appendChild(option); });
@@ -550,6 +551,12 @@ $('#word-a').addEventListener('change', renderSimilarity); $('#word-b').addEvent
 $('#plot').addEventListener('click', () => { state.selected = []; render(); });
 $('#clear-selection').addEventListener('click', () => { state.selected = []; render(); });
 $('#select-all').addEventListener('click', () => { state.selected = state.items.map((_, index) => index); render(); });
+$('#select-same-shape').addEventListener('click', () => {
+  const shapeId = state.items[state.selected[0]]?.shape;
+  if (!shapeId) return;
+  state.selected = state.items.flatMap((item, index) => item.shape === shapeId ? [index] : []);
+  render();
+});
 function randomizePairings() {
   const folder = $('#random-folder').value;
   const candidates = shapes.filter((shape) => folder === '*' || (shape.folder || 'Unfiled') === folder);
