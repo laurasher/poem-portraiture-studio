@@ -33,6 +33,23 @@
 .library-item>button{position:static;width:22px;height:22px;padding:0;background:transparent;border:0;color:#a6afa2;font-size:16px}
 .library-item>button:hover{background:#fbf1ed;color:#bd8068}
 @media(max-width:600px){.folder-form{padding:9px}.library-grid{grid-template-columns:1fr}.library-item{grid-template-columns:30px minmax(55px,1fr) minmax(65px,110px) 20px}}
+.embedding-dialog{max-height:90dvh;overflow-y:auto}
+.embedding-dialog>textarea{height:150px;min-height:100px}
+.embedding-settings{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:17px 0}
+.embedding-settings>label:not(.corpus-only){align-self:end;color:#566251;font-size:10px;font-weight:700}
+.embedding-settings>select,.embedding-settings>p,.embedding-range,#supplemental-wrap,.corpus-only{grid-column:1/-1}
+.embedding-settings>p,#supplemental-wrap>p{margin:0;color:#9ca99a;font-size:10px;line-height:1.5}
+.embedding-settings>p:not(#model-description){margin:0 0 4px}
+.embedding-range{margin-top:5px}
+.embedding-range label{display:flex;justify-content:space-between;font-size:10px;font-weight:700}
+.embedding-range output{color:#8e9b89;font-size:9px}
+.embedding-range input{width:100%;margin:12px 0 4px;accent-color:#7d9576}
+.corpus-only{display:flex;align-items:center;gap:8px;padding:10px 11px;background:#f4f6ef;border:1px solid #e9eee4;border-radius:5px;color:#566251;font-size:10px;font-weight:600}
+.corpus-only input{accent-color:#7d9576}
+#supplemental-wrap{display:grid;gap:8px}
+#supplemental-wrap>textarea{height:100px;margin:0}
+#embedding-model-label{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
+@media(max-width:600px){.embedding-settings{grid-template-columns:1fr}.embedding-settings>label:not(.corpus-only){align-self:auto}.embedding-settings>select{grid-column:1}.canvas-toolbar>div:first-child{min-width:0}.toolbar-muted{display:block;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 
 html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;height:100dvh}

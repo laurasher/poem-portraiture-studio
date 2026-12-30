@@ -23,7 +23,8 @@ const builtins = [
   { id: 'petals', name: 'Four petals', markup: '<path d="M0 0C-37-2-36-43-15-43-2-43 0-22 0 0 2-37 43-36 43-15 43-2 22 0 0 0c37 2 36 43 15 43C2 43 0 22 0 0c-2 37-43 36-43 15C-43 2-22 0 0 0Z"/>' }
 ];
 
-let state = { corpus: defaultText, items: [], uploads: [], folders: ['Default', 'Unfiled'], removedShapes: [], shapeFolders: {}, selected: [], showWords: true };
+const defaultEmbeddingOptions = { model: 'ppmi', decomposition: 'pca', window: 3, vocabulary: 180, corpusOnly: true };
+let state = { corpus: defaultText, items: [], uploads: [], folders: ['Default', 'Unfiled'], removedShapes: [], shapeFolders: {}, selected: [], showWords: true, embeddingOptions: { ...defaultEmbeddingOptions }, supplementalCorpus: '' };
 let shapes = builtins.map((shape) => ({ ...shape, folder: state.shapeFolders[shape.id] || 'Default' }));
 const svgElement = (name, attributes = {}) => {
   const el = document.createElementNS(NS, name);
@@ -32,7 +33,7 @@ const svgElement = (name, attributes = {}) => {
 };
 
 function save() {
-  try { localStorage.setItem('form-field-studio', JSON.stringify({ corpus: state.corpus, items: state.items, uploads: state.uploads, folders: state.folders, removedShapes: state.removedShapes, shapeFolders: state.shapeFolders, showWords: state.showWords })); }
+  try { localStorage.setItem('form-field-studio', JSON.stringify({ corpus: state.corpus, items: state.items, uploads: state.uploads, folders: state.folders, removedShapes: state.removedShapes, shapeFolders: state.shapeFolders, showWords: state.showWords, embeddingOptions: state.embeddingOptions, supplementalCorpus: state.supplementalCorpus })); }
   catch { $('.saved').textContent = 'Local storage unavailable'; }
 }
 
@@ -45,20 +46,18 @@ function shapeNode(shape, color) {
   return node;
 }
 
-// Project a positive-PMI word/context matrix onto two principal directions.
-function embed(text) {
-  const tokens = (text.toLocaleLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || []);
-  const counts = new Map();
-  tokens.forEach((word) => counts.set(word, (counts.get(word) || 0) + 1));
-  const words = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a)).slice(0, 180);
-  if (words.length < 2) throw new Error('Please enter at least two different words.');
+function tokenize(text) {
+  return text.toLocaleLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || [];
+}
+
+function pmiVectors(tokens, words, window) {
   const index = new Map(words.map((word, i) => [word, i]));
   const n = words.length;
   const matrix = Array.from({ length: n }, () => new Float64Array(n));
   tokens.forEach((word, position) => {
     const i = index.get(word);
     if (i === undefined) return;
-    for (let offset = -3; offset <= 3; offset++) {
+    for (let offset = -window; offset <= window; offset++) {
       if (!offset) continue;
       const j = index.get(tokens[position + offset]);
       if (j !== undefined && i !== j) matrix[i][j] += 1 / Math.abs(offset);
@@ -67,13 +66,71 @@ function embed(text) {
   const totals = matrix.map((row) => row.reduce((sum, value) => sum + value, 0));
   const total = totals.reduce((sum, value) => sum + value, 0);
   const vectors = matrix.map((row, i) => Float64Array.from(row, (value, j) => value && totals[i] && totals[j] ? Math.max(0, Math.log(value * total / (totals[i] * totals[j]))) : 0));
-  const means = Array.from({ length: n }, (_, j) => vectors.reduce((sum, row) => sum + row[j], 0) / n);
+  return centerVectors(vectors);
+}
+
+function centerVectors(vectors) {
+  if (!vectors.length) return vectors;
+  const dimensions = vectors[0].length;
+  const means = Array.from({ length: dimensions }, (_, j) => vectors.reduce((sum, row) => sum + row[j], 0) / vectors.length);
   vectors.forEach((row) => row.forEach((value, j) => { row[j] = value - means[j]; }));
+  return vectors;
+}
+
+function trainSkipGram(tokens, words, window) {
+  const index = new Map(words.map((word, i) => [word, i]));
+  const sequence = tokens.map((word) => index.get(word)).filter((word) => word !== undefined);
+  const dimensions = 32, seed = words.join('|').length + tokens.length;
+  let randomState = seed >>> 0;
+  const random = () => { randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0; return randomState / 4294967296; };
+  const input = words.map(() => Float64Array.from({ length: dimensions }, () => (random() - .5) / dimensions));
+  const output = words.map(() => new Float64Array(dimensions));
+  const pairs = [];
+  let pairCount = 0;
+  for (let position = 0; position < sequence.length; position++) {
+    for (let offset = -window; offset <= window; offset++) {
+      if (offset && sequence[position + offset] !== undefined && sequence[position] !== sequence[position + offset]) {
+        const pair = [sequence[position], sequence[position + offset]];
+        pairCount++;
+        if (pairs.length < 50000) pairs.push(pair);
+        else {
+          const replacement = Math.floor(random() * pairCount);
+          if (replacement < pairs.length) pairs[replacement] = pair;
+        }
+      }
+    }
+  }
+  for (let i = pairs.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1)); [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
+  }
+  for (let epoch = 0; epoch < 4; epoch++) {
+    const rate = .025 * (1 - epoch / 5);
+    for (const [center, context] of pairs) {
+      for (let sample = 0; sample < 3; sample++) {
+        const target = sample === 0 ? context : Math.floor(random() * words.length);
+        const label = sample === 0 ? 1 : 0;
+        const inputVector = input[center], outputVector = output[target];
+        const dot = inputVector.reduce((sum, value, dimension) => sum + value * outputVector[dimension], 0);
+        const probability = dot > 12 ? 1 : dot < -12 ? 0 : 1 / (1 + Math.exp(-dot));
+        const gradient = (label - probability) * rate;
+        for (let dimension = 0; dimension < dimensions; dimension++) {
+          const inputValue = inputVector[dimension];
+          inputVector[dimension] += gradient * outputVector[dimension];
+          outputVector[dimension] += gradient * inputValue;
+        }
+      }
+    }
+  }
+  return centerVectors(input);
+}
+
+function pcaProjection(vectors) {
+  const dimensions = vectors[0].length;
   const axes = [];
   for (let axis = 0; axis < 2; axis++) {
-    let direction = Float64Array.from({ length: n }, (_, i) => Math.sin((i + 1) * (axis + 1) * 1.7));
+    let direction = Float64Array.from({ length: dimensions }, (_, i) => Math.sin((i + 1) * (axis + 1) * 1.7));
     for (let iteration = 0; iteration < 45; iteration++) {
-      const next = new Float64Array(n);
+      const next = new Float64Array(dimensions);
       vectors.forEach((row) => {
         const dot = row.reduce((sum, value, j) => sum + value * direction[j], 0);
         row.forEach((value, j) => { next[j] += value * dot; });
@@ -83,19 +140,93 @@ function embed(text) {
         next.forEach((value, j) => { next[j] = value - dot * previous[j]; });
       });
       const length = Math.hypot(...next);
-      if (length < 1e-10) { direction = new Float64Array(n); break; }
+      if (length < 1e-10) { direction = new Float64Array(dimensions); break; }
       direction = Float64Array.from(next, (value) => value / length);
     }
     axes.push(direction);
   }
-  const coordinates = vectors.map((row) => axes.map((axis) => row.reduce((sum, value, j) => sum + value * axis[j], 0)));
+  return vectors.map((row) => axes.map((axis) => row.reduce((sum, value, j) => sum + value * axis[j], 0)));
+}
+
+function tsneProjection(vectors) {
+  const n = vectors.length;
+  if (n < 3) return pcaProjection(vectors);
+  const distances = Array.from({ length: n }, () => new Float64Array(n));
+  vectors.forEach((a, i) => vectors.forEach((b, j) => {
+    if (i !== j) distances[i][j] = a.reduce((sum, value, k) => sum + (value - b[k]) ** 2, 0);
+  }));
+  const probabilities = Array.from({ length: n }, () => new Float64Array(n));
+  for (let i = 0; i < n; i++) {
+    let low = -Infinity, high = Infinity, beta = 1;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      let sum = 0, weighted = 0;
+      for (let j = 0; j < n; j++) if (i !== j) {
+        const p = Math.exp(-distances[i][j] * beta);
+        probabilities[i][j] = p; sum += p; weighted += distances[i][j] * p;
+      }
+      if (!sum) break;
+      const entropy = Math.log(sum) + beta * weighted / sum;
+      if (Math.abs(entropy - Math.log(Math.min(12, n - 1))) < 1e-4) break;
+      if (entropy > Math.log(Math.min(12, n - 1))) { low = beta; beta = Number.isFinite(high) ? (beta + high) / 2 : beta * 2; }
+      else { high = beta; beta = Number.isFinite(low) ? (beta + low) / 2 : beta / 2; }
+    }
+    const sum = probabilities[i].reduce((total, value) => total + value, 0) || 1;
+    probabilities[i].forEach((value, j) => { probabilities[i][j] = value / sum; });
+  }
+  const embedding = Array.from({ length: n }, (_, i) => [Math.sin(i * 12.9898) * .01, Math.cos(i * 78.233) * .01]);
+  const velocity = Array.from({ length: n }, () => [0, 0]);
+  for (let iteration = 0; iteration < 250; iteration++) {
+    const qNumerator = Array.from({ length: n }, () => new Float64Array(n));
+    let qTotal = 0;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const dx = embedding[i][0] - embedding[j][0], dy = embedding[i][1] - embedding[j][1];
+      const q = 1 / (1 + dx * dx + dy * dy);
+      qNumerator[i][j] = q; qNumerator[j][i] = q; qTotal += 2 * q;
+    }
+    const gradient = Array.from({ length: n }, () => [0, 0]);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) {
+      const q = qNumerator[i][j] / qTotal;
+      const force = 4 * (probabilities[i][j] + probabilities[j][i] - 2 * q) * qNumerator[i][j];
+      gradient[i][0] += force * (embedding[i][0] - embedding[j][0]);
+      gradient[i][1] += force * (embedding[i][1] - embedding[j][1]);
+    }
+    const momentum = iteration < 50 ? .5 : .8;
+    for (let i = 0; i < n; i++) for (let d = 0; d < 2; d++) {
+      velocity[i][d] = momentum * velocity[i][d] - .35 * gradient[i][d];
+      embedding[i][d] += velocity[i][d];
+    }
+    const means = [0, 1].map((d) => embedding.reduce((sum, point) => sum + point[d], 0) / n);
+    embedding.forEach((point) => { point[0] -= means[0]; point[1] -= means[1]; });
+  }
+  return embedding;
+}
+
+// Train a local context model and project the resulting word vectors to 2D.
+function embed(text, options = defaultEmbeddingOptions) {
+  const tokens = (text.toLocaleLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || []);
+  const counts = new Map();
+  tokens.forEach((word) => counts.set(word, (counts.get(word) || 0) + 1));
+  const words = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a)).slice(0, Number(options.vocabulary) || 180);
+  if (words.length < 2) throw new Error('Please enter at least two different words.');
+  const window = Number(options.window) || 3;
+  const vectors = options.model === 'skipgram' ? trainSkipGram(tokens, words, window) : pmiVectors(tokens, words, window);
+  const coordinates = options.decomposition === 'tsne' ? tsneProjection(vectors) : pcaProjection(vectors);
   const max = Math.max(...coordinates.flat().map(Math.abs), 1e-10);
   return words.map((word, i) => ({ word, x: coordinates[i][0] / max, y: coordinates[i][1] / max, shape: shapes.length ? shapes[i % shapes.length].id : null, color: colors[i % colors.length], scale: 100, rotation: 0, opacity: 100 }));
 }
 
 function generate() {
   try {
-    const items = embed($('#corpus').value);
+    state.embeddingOptions = {
+      model: $('#embedding-model').value,
+      decomposition: $('#decomposition').value,
+      window: Number($('#context-window').value),
+      vocabulary: Number($('#vocabulary-limit').value),
+      corpusOnly: $('#corpus-only').checked
+    };
+    state.supplementalCorpus = state.embeddingOptions.corpusOnly ? '' : $('#supplemental-corpus').value;
+    const trainingText = [$('#corpus').value, state.supplementalCorpus].filter(Boolean).join('\n');
+    const items = embed(trainingText, state.embeddingOptions);
     state.corpus = $('#corpus').value;
     state.items = items;
     state.selected = [];
@@ -139,6 +270,9 @@ function renderPlot() {
   $('#sidebar-word-count').textContent = state.items.length;
   $('#toggle-word-labels').textContent = state.showWords ? 'Hide words' : 'Show words';
   $('#toggle-word-labels').setAttribute('aria-pressed', String(state.showWords));
+  const modelName = state.embeddingOptions.model === 'skipgram' ? 'Skip-gram' : 'PPMI';
+  const decompositionName = state.embeddingOptions.decomposition === 'tsne' ? 't-SNE' : 'PCA';
+  $('#embedding-model-label').textContent = ` / ${modelName} · ${decompositionName} · ${state.embeddingOptions.corpusOnly ? 'corpus only' : 'corpus + supplemental text'}`;
 }
 
 function renderMappings() {
@@ -246,6 +380,20 @@ function renderSimilarity() {
 function render() { renderPlot(); renderMappings(); renderProperties(); renderLibrary(); renderSimilarity(); }
 function updateSelected(key, value) { state.selected.forEach((index) => { state.items[index][key] = value; }); save(); render(); }
 
+function syncEmbeddingControls() {
+  $('#embedding-model').value = state.embeddingOptions.model;
+  $('#decomposition').value = state.embeddingOptions.decomposition;
+  $('#context-window').value = state.embeddingOptions.window;
+  $('#context-value').textContent = `${state.embeddingOptions.window} ${state.embeddingOptions.window === 1 ? 'word' : 'words'}`;
+  $('#vocabulary-limit').value = String(state.embeddingOptions.vocabulary);
+  $('#corpus-only').checked = state.embeddingOptions.corpusOnly;
+  $('#supplemental-wrap').hidden = state.embeddingOptions.corpusOnly;
+  $('#supplemental-corpus').value = state.supplementalCorpus;
+  $('#model-description').textContent = state.embeddingOptions.model === 'skipgram'
+    ? 'Learns 32-dimensional word vectors from nearby words with a local skip-gram training loop.'
+    : 'Builds positive-PMI word vectors from weighted co-occurrences in your training text.';
+}
+
 function sanitizeSvg(text, name) {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
   const root = doc.documentElement;
@@ -331,6 +479,16 @@ narrowScreen.addEventListener('change', (event) => {
   if (event.matches) ['left', 'right'].forEach((side) => setPanel(side, false));
 });
 $('#text-shortcut').addEventListener('click', () => $('#text-dialog').showModal());
+$('#embedding-model').addEventListener('change', () => {
+  $('#model-description').textContent = $('#embedding-model').value === 'skipgram'
+    ? 'Learns 32-dimensional word vectors from nearby words with a local skip-gram training loop.'
+    : 'Builds positive-PMI word vectors from weighted co-occurrences in your training text.';
+});
+$('#corpus-only').addEventListener('change', (event) => { $('#supplemental-wrap').hidden = event.target.checked; });
+$('#context-window').addEventListener('input', (event) => {
+  const value = Number(event.target.value);
+  $('#context-value').textContent = `${value} ${value === 1 ? 'word' : 'words'}`;
+});
 $('#generate').addEventListener('click', generate);
 $('#export-open').addEventListener('click', () => $('#export-dialog').showModal());
 $('#similarity-open').addEventListener('click', () => $('#similarity-dialog').showModal());
@@ -373,7 +531,9 @@ $('#shape-select').addEventListener('change', (event) => updateSelected('shape',
 $('#color').addEventListener('input', (event) => updateSelected('color', event.target.value));
 $('#reset-btn').addEventListener('click', () => {
   if (!confirm('Reset the composition to the sample text? Your uploaded shapes will be kept.')) return;
-  state.corpus = defaultText; state.items = embed(defaultText); state.selected = []; $('#corpus').value = state.corpus; save(); render();
+  state.corpus = defaultText; state.embeddingOptions = { ...defaultEmbeddingOptions }; state.supplementalCorpus = '';
+  state.items = embed(defaultText, state.embeddingOptions); state.selected = []; $('#corpus').value = state.corpus;
+  syncEmbeddingControls(); save(); render();
 });
 $('#upload').addEventListener('change', async (event) => {
   const errors = [];
@@ -395,6 +555,16 @@ try {
     state.removedShapes = Array.isArray(stored.removedShapes) ? stored.removedShapes.filter((id) => builtins.some((shape) => shape.id === id)) : [];
     state.shapeFolders = stored.shapeFolders && typeof stored.shapeFolders === 'object' ? stored.shapeFolders : {};
     state.showWords = stored.showWords !== false;
+    if (stored.embeddingOptions && typeof stored.embeddingOptions === 'object') {
+      state.embeddingOptions = {
+        model: ['ppmi', 'skipgram'].includes(stored.embeddingOptions.model) ? stored.embeddingOptions.model : defaultEmbeddingOptions.model,
+        decomposition: ['pca', 'tsne'].includes(stored.embeddingOptions.decomposition) ? stored.embeddingOptions.decomposition : defaultEmbeddingOptions.decomposition,
+        window: [1, 2, 3, 4, 5].includes(Number(stored.embeddingOptions.window)) ? Number(stored.embeddingOptions.window) : defaultEmbeddingOptions.window,
+        vocabulary: [60, 120, 180].includes(Number(stored.embeddingOptions.vocabulary)) ? Number(stored.embeddingOptions.vocabulary) : defaultEmbeddingOptions.vocabulary,
+        corpusOnly: stored.embeddingOptions.corpusOnly !== false
+      };
+    }
+    state.supplementalCorpus = typeof stored.supplementalCorpus === 'string' ? stored.supplementalCorpus : '';
     // Re-sanitize stored uploads before inserting them into the document.
     state.uploads = (Array.isArray(stored.uploads) ? stored.uploads : []).flatMap((upload) => {
       try {
@@ -408,4 +578,5 @@ try {
 } catch { /* Start with the sample if saved data is unavailable. */ }
 if (!state.items.length) state.items = embed(defaultText);
 $('#corpus').value = state.corpus;
+syncEmbeddingControls();
 render();

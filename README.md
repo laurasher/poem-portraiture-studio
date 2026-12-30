@@ -3,11 +3,16 @@
 Run `npm start` and open <http://localhost:4173> in a modern browser.
 
 Paste a corpus in **Text & embedding** and create an embedding before composing.
-The studio builds a two-dimensional projection of word co-occurrences locally,
-using up to 180 unique words. Select a word on the canvas, in the pairings list,
-or on the embedding map to choose its shape and edit its appearance. Shift-click
-to select multiple shapes, or use **Select all**. Randomize pairings to try a new
-combination.
+Choose local PPMI co-occurrence vectors or a small Word2Vec-style skip-gram
+trainer, then project the result with PCA or t-SNE. Set the context window and
+maximum vocabulary (up to 180 words). By default, training uses only your
+corpus; switch that option off to add supplemental training text. No pretrained
+model or external data is downloaded. The selected model, decomposition, and
+training settings are shown above the composition and saved with the workspace.
+
+Select a word on the canvas, in the pairings list, or on the embedding map to
+choose its shape and edit its appearance. Shift-click to select multiple shapes,
+or use **Select all**. Randomize pairings to try a new combination.
 
 Use the arrows on the side panels to collapse them, and the arrows at the
 edges of the composition to reopen them. On narrow screens, the panels open
