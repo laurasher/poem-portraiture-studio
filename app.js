@@ -23,8 +23,8 @@ const builtins = [
   { id: 'petals', name: 'Four petals', markup: '<path d="M0 0C-37-2-36-43-15-43-2-43 0-22 0 0 2-37 43-36 43-15 43-2 22 0 0 0c37 2 36 43 15 43C2 43 0 22 0 0c-2 37-43 36-43 15C-43 2-22 0 0 0Z"/>' }
 ];
 
-let state = { corpus: defaultText, items: [], uploads: [], selected: [] };
-let shapes = [...builtins];
+let state = { corpus: defaultText, items: [], uploads: [], folders: ['Default', 'Unfiled'], removedShapes: [], shapeFolders: {}, selected: [], showWords: true };
+let shapes = builtins.map((shape) => ({ ...shape, folder: state.shapeFolders[shape.id] || 'Default' }));
 const svgElement = (name, attributes = {}) => {
   const el = document.createElementNS(NS, name);
   Object.entries(attributes).forEach(([key, value]) => el.setAttribute(key, value));
@@ -32,12 +32,13 @@ const svgElement = (name, attributes = {}) => {
 };
 
 function save() {
-  try { localStorage.setItem('form-field-studio', JSON.stringify({ corpus: state.corpus, items: state.items, uploads: state.uploads })); }
+  try { localStorage.setItem('form-field-studio', JSON.stringify({ corpus: state.corpus, items: state.items, uploads: state.uploads, folders: state.folders, removedShapes: state.removedShapes, shapeFolders: state.shapeFolders, showWords: state.showWords })); }
   catch { $('.saved').textContent = 'Local storage unavailable'; }
 }
 
-function shapeById(id) { return shapes.find((shape) => shape.id === id) || builtins[0]; }
+function shapeById(id) { return shapes.find((shape) => shape.id === id) || null; }
 function shapeNode(shape, color) {
+  if (!shape) return null;
   const node = svgElement('g', { fill: color, color });
   const parsed = new DOMParser().parseFromString(`<svg xmlns="${NS}">${shape.markup}</svg>`, 'image/svg+xml');
   [...parsed.documentElement.children].forEach((child) => node.appendChild(document.importNode(child, true)));
@@ -89,7 +90,7 @@ function embed(text) {
   }
   const coordinates = vectors.map((row) => axes.map((axis) => row.reduce((sum, value, j) => sum + value * axis[j], 0)));
   const max = Math.max(...coordinates.flat().map(Math.abs), 1e-10);
-  return words.map((word, i) => ({ word, x: coordinates[i][0] / max, y: coordinates[i][1] / max, shape: builtins[i % builtins.length].id, color: colors[i % colors.length], scale: 100, rotation: 0, opacity: 100 }));
+  return words.map((word, i) => ({ word, x: coordinates[i][0] / max, y: coordinates[i][1] / max, shape: shapes.length ? shapes[i % shapes.length].id : null, color: colors[i % colors.length], scale: 100, rotation: 0, opacity: 100 }));
 }
 
 function generate() {
@@ -116,14 +117,15 @@ function renderPlot() {
   const mini = $('#mini-map'); mini.replaceChildren();
   state.items.forEach((item, index) => {
     const p = point(item);
-    const group = svgElement('g', { class: `plot-shape${state.selected.includes(index) ? ' selected' : ''}`, transform: `translate(${p.x} ${p.y})`, tabindex: '0', role: 'button', 'aria-label': `${item.word}: ${shapeById(item.shape).name}` });
+    const shape = shapeById(item.shape);
+    const group = svgElement('g', { class: `plot-shape${state.selected.includes(index) ? ' selected' : ''}`, transform: `translate(${p.x} ${p.y})`, tabindex: '0', role: 'button', 'aria-label': `${item.word}: ${shape?.name || 'No shape assigned'}` });
     const art = svgElement('g', { transform: `rotate(${item.rotation}) scale(${item.scale / 100 * 0.75})`, opacity: item.opacity / 100 });
-    art.appendChild(shapeNode(shapeById(item.shape), item.color));
-    group.appendChild(art);
+    const artwork = shapeNode(shape, item.color);
+    if (artwork) { art.appendChild(artwork); group.appendChild(art); }
     group.appendChild(svgElement('circle', { class: 'selection-ring', r: Math.max(23, item.scale * .4) + 6 }));
     const label = svgElement('text', { class: 'word-label', x: '0', y: Math.max(23, item.scale * .4) + 17, 'text-anchor': 'middle' });
     label.textContent = item.word;
-    group.appendChild(label);
+    if (state.showWords) group.appendChild(label);
     group.addEventListener('click', (event) => { event.stopPropagation(); select(index, event.shiftKey || event.metaKey || event.ctrlKey); });
     group.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(index, event.shiftKey); } });
     plot.appendChild(group);
@@ -135,6 +137,8 @@ function renderPlot() {
   $('#pair-count').textContent = `${String(state.items.length).padStart(2, '0')} WORDS`;
   $('#canvas-count').textContent = `${state.items.length} WORDS PLACED`;
   $('#sidebar-word-count').textContent = state.items.length;
+  $('#toggle-word-labels').textContent = state.showWords ? 'Hide words' : 'Show words';
+  $('#toggle-word-labels').setAttribute('aria-pressed', String(state.showWords));
 }
 
 function renderMappings() {
@@ -143,13 +147,17 @@ function renderMappings() {
     state.items.forEach((item, index) => {
       const row = document.createElement('div'); row.className = `mapping-row${state.selected.includes(index) ? ' selected' : ''}`;
       const thumb = document.createElement('span'); thumb.className = 'mapping-thumb';
-      const preview = svgElement('svg', { viewBox: '-50 -50 100 100' }); preview.appendChild(shapeNode(shapeById(item.shape), item.color)); thumb.appendChild(preview);
+      const preview = svgElement('svg', { viewBox: '-50 -50 100 100' });
+      const artwork = shapeNode(shapeById(item.shape), item.color); if (artwork) preview.appendChild(artwork); thumb.appendChild(preview);
       const word = document.createElement('button'); word.className = 'mapping-word'; word.type = 'button'; word.textContent = item.word;
       word.setAttribute('aria-label', `Select ${item.word}`);
       word.addEventListener('click', (event) => { event.stopPropagation(); select(index, event.shiftKey || event.metaKey || event.ctrlKey); });
       const arrow = document.createElement('span'); arrow.className = 'mapping-arrow'; arrow.textContent = '→';
       const shapeSelect = document.createElement('select'); shapeSelect.className = 'mapping-shape-select';
       shapeSelect.setAttribute('aria-label', `Shape for ${item.word}`);
+      if (!shapes.length) {
+        const option = document.createElement('option'); option.value = ''; option.textContent = 'No shapes in library'; shapeSelect.appendChild(option); shapeSelect.disabled = true;
+      }
       shapes.forEach((shape) => {
         const option = document.createElement('option'); option.value = shape.id; option.textContent = shape.name;
         shapeSelect.appendChild(option);
@@ -171,8 +179,9 @@ function renderProperties() {
   const first = items[0];
   $('#selection-title').textContent = items.length > 1 ? `${items.length} shapes selected` : first ? first.word : 'No shape selected';
   $('#property-body').style.opacity = first ? '1' : '.45';
-  $('#property-body').querySelectorAll('input, select, button').forEach((el) => { el.disabled = !first; });
+  $('#property-body').querySelectorAll('input, select, button').forEach((el) => { el.disabled = !first || (el.id === 'shape-select' && !shapes.length); });
   const selectBox = $('#shape-select'); selectBox.replaceChildren();
+  if (!shapes.length) { const option = document.createElement('option'); option.value = ''; option.textContent = 'No shapes in library'; selectBox.appendChild(option); }
   shapes.forEach((shape) => { const option = document.createElement('option'); option.value = shape.id; option.textContent = shape.name; selectBox.appendChild(option); });
   if (first) {
     selectBox.value = first.shape;
@@ -189,19 +198,36 @@ function renderProperties() {
 
 function renderLibrary() {
   const grid = $('#library-grid'); grid.replaceChildren();
-  shapes.forEach((shape) => {
-    const item = document.createElement('div'); item.className = 'library-item';
-    const preview = svgElement('svg', { viewBox: '-50 -50 100 100' }); preview.appendChild(shapeNode(shape, '#849b7c'));
-    const name = document.createElement('span'); name.textContent = shape.name; item.append(preview, name);
-    if (!builtins.some((builtin) => builtin.id === shape.id)) {
+  const randomFolder = $('#random-folder');
+  const previousFolder = randomFolder.value;
+  randomFolder.replaceChildren();
+  const allOption = document.createElement('option'); allOption.value = '*'; allOption.textContent = 'All folders'; randomFolder.appendChild(allOption);
+  state.folders.forEach((folder) => { const option = document.createElement('option'); option.value = folder; option.textContent = folder; randomFolder.appendChild(option); });
+  if ([...randomFolder.options].some((option) => option.value === previousFolder)) randomFolder.value = previousFolder;
+  state.folders.forEach((folder) => {
+    const heading = document.createElement('h3'); heading.className = 'library-folder-heading'; heading.textContent = `${folder} (${shapes.filter((shape) => (shape.folder || 'Unfiled') === folder).length})`; grid.appendChild(heading);
+    shapes.filter((shape) => (shape.folder || 'Unfiled') === folder).forEach((shape) => {
+      const item = document.createElement('div'); item.className = 'library-item';
+      const preview = svgElement('svg', { viewBox: '-50 -50 100 100' }); const artwork = shapeNode(shape, '#849b7c'); if (artwork) preview.appendChild(artwork);
+      const name = document.createElement('span'); name.className = 'library-shape-name'; name.textContent = shape.name;
+      const folderSelect = document.createElement('select'); folderSelect.className = 'library-folder-select'; folderSelect.setAttribute('aria-label', `Folder for ${shape.name}`);
+      state.folders.forEach((value) => { const option = document.createElement('option'); option.value = value; option.textContent = value; folderSelect.appendChild(option); });
+      folderSelect.value = shape.folder || 'Unfiled';
+      folderSelect.addEventListener('change', () => {
+        shape.folder = folderSelect.value; state.shapeFolders[shape.id] = shape.folder;
+        const upload = state.uploads.find((entry) => entry.id === shape.id); if (upload) upload.folder = shape.folder;
+        save(); renderLibrary();
+      });
       const remove = document.createElement('button'); remove.textContent = '×'; remove.setAttribute('aria-label', `Remove ${shape.name}`);
       remove.addEventListener('click', () => {
-        state.uploads = state.uploads.filter((upload) => upload.id !== shape.id);
-        shapes = [...builtins, ...state.uploads]; state.items.forEach((entry) => { if (entry.shape === shape.id) entry.shape = builtins[0].id; });
+        if (builtins.some((builtin) => builtin.id === shape.id)) state.removedShapes.push(shape.id);
+        else state.uploads = state.uploads.filter((upload) => upload.id !== shape.id);
+        shapes = shapes.filter((entry) => entry.id !== shape.id);
+        state.items.forEach((entry) => { if (entry.shape === shape.id) entry.shape = shapes[0]?.id || null; });
         save(); render();
-      }); item.appendChild(remove);
-    }
-    grid.appendChild(item);
+      });
+      item.append(preview, name, folderSelect, remove); grid.appendChild(item);
+    });
   });
 }
 
@@ -310,11 +336,32 @@ $('#export-open').addEventListener('click', () => $('#export-dialog').showModal(
 $('#similarity-open').addEventListener('click', () => $('#similarity-dialog').showModal());
 $('#export-svg').addEventListener('click', () => exportArtwork('svg'));
 $('#export-png').addEventListener('click', () => exportArtwork('png'));
+$('#toggle-word-labels').addEventListener('click', () => { state.showWords = !state.showWords; save(); renderPlot(); });
 $('#word-a').addEventListener('change', renderSimilarity); $('#word-b').addEventListener('change', renderSimilarity);
 $('#plot').addEventListener('click', () => { state.selected = []; render(); });
 $('#clear-selection').addEventListener('click', () => { state.selected = []; render(); });
 $('#select-all').addEventListener('click', () => { state.selected = state.items.map((_, index) => index); render(); });
-function randomizePairings() { state.items.forEach((item) => { item.shape = shapes[Math.floor(Math.random() * shapes.length)].id; }); save(); render(); }
+function randomizePairings() {
+  const folder = $('#random-folder').value;
+  const candidates = shapes.filter((shape) => folder === '*' || (shape.folder || 'Unfiled') === folder);
+  if (!candidates.length) return;
+  state.items.forEach((item) => { item.shape = candidates[Math.floor(Math.random() * candidates.length)].id; });
+  save(); render();
+}
+$('#folder-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = $('#folder-name');
+  const folder = input.value.trim();
+  if (!folder) return;
+  if (state.folders.some((existing) => existing.toLocaleLowerCase() === folder.toLocaleLowerCase())) {
+    $('#folder-status').textContent = 'A folder with that name already exists.';
+    return;
+  }
+  state.folders.push(folder);
+  input.value = '';
+  $('#folder-status').textContent = `Created “${folder}”.`;
+  save(); renderLibrary();
+});
 $('#randomize').addEventListener('click', randomizePairings);
 $('#expanded-randomize').addEventListener('click', randomizePairings);
 $('#expand-pairings').addEventListener('click', () => {
@@ -333,10 +380,10 @@ $('#upload').addEventListener('change', async (event) => {
   for (const file of event.target.files) {
     try {
       if (file.size > 1024 * 1024) throw new Error('File must be smaller than 1 MB.');
-      state.uploads.push(sanitizeSvg(await file.text(), file.name));
+      state.uploads.push({ ...sanitizeSvg(await file.text(), file.name), folder: 'Unfiled' });
     } catch (error) { errors.push(`${file.name}: ${error.message}`); }
   }
-  shapes = [...builtins, ...state.uploads]; save(); render(); $('#upload-status').textContent = errors.length ? errors.join(' ') : 'Shapes added to your library.';
+  shapes = [...builtins.filter((shape) => !state.removedShapes.includes(shape.id)).map((shape) => ({ ...shape, folder: state.shapeFolders[shape.id] || 'Default' })), ...state.uploads]; save(); render(); $('#upload-status').textContent = errors.length ? errors.join(' ') : 'Shapes added to your library.';
   event.target.value = '';
 });
 
@@ -344,11 +391,19 @@ try {
   const stored = JSON.parse(localStorage.getItem('form-field-studio'));
   if (stored && Array.isArray(stored.items) && stored.items.length && typeof stored.corpus === 'string') {
     state.corpus = stored.corpus; state.items = stored.items;
+    state.folders = [...new Set(['Default', 'Unfiled', ...(Array.isArray(stored.folders) ? stored.folders.filter((folder) => typeof folder === 'string' && folder.trim()) : [])])];
+    state.removedShapes = Array.isArray(stored.removedShapes) ? stored.removedShapes.filter((id) => builtins.some((shape) => shape.id === id)) : [];
+    state.shapeFolders = stored.shapeFolders && typeof stored.shapeFolders === 'object' ? stored.shapeFolders : {};
+    state.showWords = stored.showWords !== false;
     // Re-sanitize stored uploads before inserting them into the document.
     state.uploads = (Array.isArray(stored.uploads) ? stored.uploads : []).flatMap((upload) => {
-      try { const safe = sanitizeSvg(upload.markup, upload.name); return [{ ...safe, id: upload.id }]; } catch { return []; }
+      try {
+        const safe = sanitizeSvg(upload.markup, upload.name);
+        const folder = state.folders.includes(upload.folder) ? upload.folder : 'Unfiled';
+        return [{ ...safe, id: upload.id, folder }];
+      } catch { return []; }
     });
-    shapes = [...builtins, ...state.uploads];
+    shapes = [...builtins.filter((shape) => !state.removedShapes.includes(shape.id)).map((shape) => ({ ...shape, folder: state.folders.includes(state.shapeFolders[shape.id]) ? state.shapeFolders[shape.id] : 'Default' })), ...state.uploads];
   }
 } catch { /* Start with the sample if saved data is unavailable. */ }
 if (!state.items.length) state.items = embed(defaultText);
