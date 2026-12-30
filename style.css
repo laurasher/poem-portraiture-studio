@@ -104,6 +104,8 @@ body{display:flex;flex-direction:column;height:100dvh}
   .top-actions{gap:4px}
   .top-actions .button-outline{display:block}
   .top-actions #reset-btn span{display:none}
+  .top-actions #save-btn{font-size:0}
+  .top-actions #save-btn::after{content:"Save";font-size:10px}
   .topbar .button{padding:9px 7px;font-size:10px}
   .top-actions #export-open .export-suffix{display:none}
   .left-panel>.section-label{display:flex}

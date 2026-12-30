@@ -34,8 +34,23 @@ const svgElement = (name, attributes = {}) => {
 };
 
 function save() {
-  try { localStorage.setItem('form-field-studio', JSON.stringify({ corpus: state.corpus, items: state.items, uploads: state.uploads, folders: state.folders, removedShapes: state.removedShapes, shapeFolders: state.shapeFolders, showWords: state.showWords, embeddingOptions: state.embeddingOptions, supplementalCorpus: state.supplementalCorpus, viewBox: state.viewBox })); }
-  catch { $('.saved').textContent = 'Local storage unavailable'; }
+  try {
+    localStorage.setItem('form-field-studio', JSON.stringify({ corpus: state.corpus, items: state.items, uploads: state.uploads, folders: state.folders, removedShapes: state.removedShapes, shapeFolders: state.shapeFolders, showWords: state.showWords, embeddingOptions: state.embeddingOptions, supplementalCorpus: state.supplementalCorpus, viewBox: state.viewBox }));
+    setSaveStatus('Saved locally');
+    $('#save-status').title = `Saved ${new Date().toLocaleTimeString()}`;
+    return true;
+  } catch {
+    setSaveStatus('Save failed');
+    $('#save-status').title = 'Could not save to this browser. Check available storage.';
+    return false;
+  }
+}
+
+function setSaveStatus(message) {
+  const status = $('#save-status');
+  const indicator = document.createElement('span');
+  indicator.textContent = '●';
+  status.replaceChildren(indicator, document.createTextNode(` ${message}`));
 }
 
 function shapeById(id) { return shapes.find((shape) => shape.id === id) || null; }
@@ -510,6 +525,7 @@ $('#context-window').addEventListener('input', (event) => {
   $('#context-value').textContent = `${value} ${value === 1 ? 'word' : 'words'}`;
 });
 $('#generate').addEventListener('click', generate);
+$('#save-btn').addEventListener('click', save);
 $('#export-open').addEventListener('click', () => $('#export-dialog').showModal());
 $('#similarity-open').addEventListener('click', () => $('#similarity-dialog').showModal());
 $('#export-svg').addEventListener('click', () => exportArtwork('svg'));

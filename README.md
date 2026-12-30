@@ -26,6 +26,9 @@ removed on import; shapes and the current composition are stored in the browser'
 local storage. Export produces a transparent SVG or 1600 × 1200 PNG without the
 editor labels and guides.
 
+Use **Save workspace** in the header to explicitly save the current text,
+embedding settings, composition, view, and shape library in this browser.
+
 Create folders in the shape library, assign shapes to them, and choose a folder
 before randomizing pairings. Built-in and uploaded shapes can be removed. Use
 **Hide words** or **Show words** above the composition to toggle its labels.
