@@ -8,15 +8,13 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="Poem Portraiture"><span class="brand-mark">✳</span><span>Poem Portraiture<small>WORD PORTRAIT STUDIO</small></span></a>
-    <div class="top-divider"></div>
-    <div class="project"><span class="project-icon">✳</span><span><strong>Untitled composition</strong><small>STUDIO</small></span><span class="chevron">⌄</span></div>
-    <div class="top-actions"><span class="saved"><span>●</span> Saved locally</span><button class="button button-outline" id="reset-btn">↺ <span>Reset</span></button><button class="button button-dark" id="export-open">↗ <span>Export artwork</span></button></div>
+    <button class="button button-outline panel-toggle" id="toggle-left" aria-controls="left-panel" aria-expanded="true">☰ <span>Words</span></button>
+    <button class="button button-outline panel-toggle" id="toggle-right" aria-controls="right-panel" aria-expanded="true">☷ <span>Properties</span></button>
+    <div class="top-actions"><span class="saved"><span>●</span> Saved locally</span><button class="button button-outline" id="reset-btn" aria-label="Reset">↺ <span>Reset</span></button><button class="button button-dark" id="export-open">↗ <span>Export artwork</span></button></div>
   </header>
 
   <main class="workspace">
-    <aside class="left-panel">
-      <div class="panel-intro"><div class="eyebrow"><span class="dot"></span> STUDIO</div><h2>Poem<br><em>Portraiture</em></h2></div>
+    <aside class="left-panel" id="left-panel" aria-label="Words and shape pairings">
       <div class="section-label">YOUR PROCESS <span>01 — 03</span></div>
       <nav class="steps" aria-label="Studio sections">
         <button class="step" data-panel="text"><span class="step-number">01</span><span><b>Text &amp; embedding</b><small>Corpus and vectors</small></span><span class="step-arrow">↗</span></button>
@@ -28,15 +26,13 @@
       <div class="sidebar-foot"><span id="sidebar-word-count"></span><span>WORDS IN COMPOSITION</span></div>
     </aside>
 
-    <section class="center">
-      <div class="center-heading"><div><div class="eyebrow"><span class="dot"></span> WORD EMBEDDING</div><h1>Shape studio</h1><p>Arrange shapes at their word-vector positions.</p></div><button class="button button-light" id="text-shortcut">✎ &nbsp; Edit your text</button></div>
-      <div class="canvas-toolbar"><div><span class="toolbar-active">✥</span><span class="toolbar-separator"></span><strong>Composition</strong><span class="toolbar-muted"> / &nbsp; 2D embedding</span></div><div><span class="canvas-hint">Select a shape to edit</span><span class="toolbar-separator"></span><button id="select-all">Select all</button></div></div>
+    <section class="center" aria-label="Composition">
+      <div class="canvas-toolbar"><div><span class="toolbar-active">✥</span><span class="toolbar-separator"></span><strong>Composition</strong><span class="toolbar-muted"> / &nbsp; 2D embedding</span></div><div><button id="text-shortcut">Edit text</button><span class="toolbar-separator"></span><button id="select-all">Select all</button></div></div>
       <div class="artboard-wrap"><div class="artboard" id="artboard"><div class="artboard-corner top-left"></div><div class="artboard-corner top-right"></div><div class="artboard-corner bottom-left"></div><div class="artboard-corner bottom-right"></div><div class="artboard-label">COMPOSITION</div><svg id="plot" viewBox="0 0 800 600" aria-label="Word embedding composition"></svg><div class="axis-label axis-x">DIMENSION 01 →</div><div class="axis-label axis-y">DIMENSION 02 →</div></div></div>
       <div class="canvas-footer"><span><span class="dot"></span> LIVE COMPOSITION</span><span id="canvas-count"></span></div>
     </section>
 
-    <aside class="right-panel">
-      <div class="right-heading"><div class="eyebrow"><span class="dot"></span> SELECTED SHAPES</div><h2>Properties</h2><p>Edit appearance settings.</p></div>
+    <aside class="right-panel" id="right-panel" aria-label="Shape properties">
       <div class="selection-card"><span class="selection-icon">✳</span><span><small>YOUR SELECTION</small><strong id="selection-title">No shape selected</strong></span><button id="clear-selection" aria-label="Clear selection">×</button></div>
       <div class="property-body" id="property-body">
         <div class="control-heading">APPEARANCE <span>✧</span></div>

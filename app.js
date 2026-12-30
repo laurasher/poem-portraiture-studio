@@ -278,6 +278,25 @@ document.querySelectorAll('.step').forEach((button) => button.addEventListener('
   if (button.dataset.panel === 'library') $('#library-dialog').showModal();
 }));
 document.querySelectorAll('.close-dialog').forEach((button) => button.addEventListener('click', () => button.closest('dialog').close()));
+const narrowScreen = window.matchMedia('(max-width: 850px)');
+function setPanel(side, open) {
+  const panel = $(`#${side}-panel`);
+  const toggle = $(`#toggle-${side}`);
+  panel.hidden = !open;
+  toggle.setAttribute('aria-expanded', String(open));
+  $('.workspace').classList.toggle(`${side}-collapsed`, !open);
+}
+['left', 'right'].forEach((side) => {
+  if (narrowScreen.matches) setPanel(side, false);
+  $(`#toggle-${side}`).addEventListener('click', () => {
+    const open = $(`#${side}-panel`).hidden;
+    if (open && narrowScreen.matches) setPanel(side === 'left' ? 'right' : 'left', false);
+    setPanel(side, open);
+  });
+});
+narrowScreen.addEventListener('change', (event) => {
+  if (event.matches) ['left', 'right'].forEach((side) => setPanel(side, false));
+});
 $('#text-shortcut').addEventListener('click', () => $('#text-dialog').showModal());
 $('#generate').addEventListener('click', generate);
 $('#export-open').addEventListener('click', () => $('#export-dialog').showModal());
