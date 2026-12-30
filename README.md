@@ -9,8 +9,9 @@ or on the embedding map to choose its shape and edit its appearance. Shift-click
 to select multiple shapes, or use **Select all**. Randomize pairings to try a new
 combination.
 
-Use the **Words** and **Properties** buttons to collapse or reopen the side
-panels. On narrow screens, the panels open over the composition one at a time.
+Use the arrows on the side panels to collapse them, and the arrows at the
+edges of the composition to reopen them. On narrow screens, the panels open
+over the composition one at a time.
 
 Upload simple SVG shapes in **Shape library**. Unsupported SVG features are
 removed on import; shapes and the current composition are stored in the browser's

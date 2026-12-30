@@ -284,14 +284,21 @@ function setPanel(side, open) {
   const toggle = $(`#toggle-${side}`);
   panel.hidden = !open;
   toggle.setAttribute('aria-expanded', String(open));
+  const reopen = $(`#reopen-${side}`);
+  reopen.hidden = open;
+  reopen.setAttribute('aria-expanded', String(open));
   $('.workspace').classList.toggle(`${side}-collapsed`, !open);
 }
 ['left', 'right'].forEach((side) => {
   if (narrowScreen.matches) setPanel(side, false);
   $(`#toggle-${side}`).addEventListener('click', () => {
-    const open = $(`#${side}-panel`).hidden;
-    if (open && narrowScreen.matches) setPanel(side === 'left' ? 'right' : 'left', false);
-    setPanel(side, open);
+    setPanel(side, false);
+    $(`#reopen-${side}`).focus();
+  });
+  $(`#reopen-${side}`).addEventListener('click', () => {
+    if (narrowScreen.matches) setPanel(side === 'left' ? 'right' : 'left', false);
+    setPanel(side, true);
+    $(`#toggle-${side}`).focus();
   });
 });
 narrowScreen.addEventListener('change', (event) => {
