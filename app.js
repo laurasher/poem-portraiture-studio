@@ -24,8 +24,9 @@ const builtins = [
 ];
 
 const defaultEmbeddingOptions = { model: 'ppmi', decomposition: 'pca', window: 3, vocabulary: 180, corpusOnly: true };
-let state = { corpus: defaultText, items: [], uploads: [], folders: ['Default', 'Unfiled'], removedShapes: [], shapeFolders: {}, selected: [], showWords: true, embeddingOptions: { ...defaultEmbeddingOptions }, supplementalCorpus: '' };
+let state = { corpus: defaultText, items: [], uploads: [], folders: ['Default', 'Unfiled'], removedShapes: [], shapeFolders: {}, selected: [], showWords: true, embeddingOptions: { ...defaultEmbeddingOptions }, supplementalCorpus: '', viewBox: { x: 0, y: 0, width: 800, height: 600 } };
 let shapes = builtins.map((shape) => ({ ...shape, folder: state.shapeFolders[shape.id] || 'Default' }));
+let panGesture = null;
 const svgElement = (name, attributes = {}) => {
   const el = document.createElementNS(NS, name);
   Object.entries(attributes).forEach(([key, value]) => el.setAttribute(key, value));
@@ -33,7 +34,7 @@ const svgElement = (name, attributes = {}) => {
 };
 
 function save() {
-  try { localStorage.setItem('form-field-studio', JSON.stringify({ corpus: state.corpus, items: state.items, uploads: state.uploads, folders: state.folders, removedShapes: state.removedShapes, shapeFolders: state.shapeFolders, showWords: state.showWords, embeddingOptions: state.embeddingOptions, supplementalCorpus: state.supplementalCorpus })); }
+  try { localStorage.setItem('form-field-studio', JSON.stringify({ corpus: state.corpus, items: state.items, uploads: state.uploads, folders: state.folders, removedShapes: state.removedShapes, shapeFolders: state.shapeFolders, showWords: state.showWords, embeddingOptions: state.embeddingOptions, supplementalCorpus: state.supplementalCorpus, viewBox: state.viewBox })); }
   catch { $('.saved').textContent = 'Local storage unavailable'; }
 }
 
@@ -229,6 +230,7 @@ function generate() {
     const items = embed(trainingText, state.embeddingOptions);
     state.corpus = $('#corpus').value;
     state.items = items;
+    state.viewBox = { x: 0, y: 0, width: 800, height: 600 };
     state.selected = [];
     $('#text-status').textContent = '';
     save(); render();
@@ -245,6 +247,8 @@ function select(index, additive = false) {
 
 function renderPlot() {
   const plot = $('#plot'); plot.replaceChildren();
+  plot.setAttribute('viewBox', `${state.viewBox.x} ${state.viewBox.y} ${state.viewBox.width} ${state.viewBox.height}`);
+  $('#zoom-level').textContent = `${Math.round(800 / state.viewBox.width * 100)}%`;
   const mini = $('#mini-map'); mini.replaceChildren();
   state.items.forEach((item, index) => {
     const p = point(item);
@@ -394,6 +398,20 @@ function syncEmbeddingControls() {
     : 'Builds positive-PMI word vectors from weighted co-occurrences in your training text.';
 }
 
+function setZoom(nextWidth, anchorX = state.viewBox.x + state.viewBox.width / 2, anchorY = state.viewBox.y + state.viewBox.height / 2) {
+  const width = Math.min(1600, Math.max(267, nextWidth));
+  const height = width * .75;
+  const relativeX = (anchorX - state.viewBox.x) / state.viewBox.width;
+  const relativeY = (anchorY - state.viewBox.y) / state.viewBox.height;
+  state.viewBox = { x: anchorX - width * relativeX, y: anchorY - height * relativeY, width, height };
+  save(); renderPlot();
+}
+
+function resetViewport() {
+  state.viewBox = { x: 0, y: 0, width: 800, height: 600 };
+  save(); renderPlot();
+}
+
 function sanitizeSvg(text, name) {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
   const root = doc.documentElement;
@@ -495,6 +513,39 @@ $('#similarity-open').addEventListener('click', () => $('#similarity-dialog').sh
 $('#export-svg').addEventListener('click', () => exportArtwork('svg'));
 $('#export-png').addEventListener('click', () => exportArtwork('png'));
 $('#toggle-word-labels').addEventListener('click', () => { state.showWords = !state.showWords; save(); renderPlot(); });
+$('#zoom-in').addEventListener('click', () => setZoom(state.viewBox.width / 1.2));
+$('#zoom-out').addEventListener('click', () => setZoom(state.viewBox.width * 1.2));
+$('#zoom-reset').addEventListener('click', resetViewport);
+$('#plot').addEventListener('wheel', (event) => {
+  event.preventDefault();
+  const rect = $('#plot').getBoundingClientRect();
+  const anchorX = state.viewBox.x + ((event.clientX - rect.left) / rect.width) * state.viewBox.width;
+  const anchorY = state.viewBox.y + ((event.clientY - rect.top) / rect.height) * state.viewBox.height;
+  setZoom(state.viewBox.width * (event.deltaY < 0 ? .9 : 1.1), anchorX, anchorY);
+}, { passive: false });
+$('#plot').addEventListener('pointerdown', (event) => {
+  if (event.target !== $('#plot')) return;
+  panGesture = { x: event.clientX, y: event.clientY };
+  $('#plot').classList.add('panning');
+  $('#plot').setPointerCapture(event.pointerId);
+});
+$('#plot').addEventListener('pointermove', (event) => {
+  if (!panGesture) return;
+  const rect = $('#plot').getBoundingClientRect();
+  const deltaX = (event.clientX - panGesture.x) * state.viewBox.width / rect.width;
+  const deltaY = (event.clientY - panGesture.y) * state.viewBox.height / rect.height;
+  state.viewBox.x -= deltaX; state.viewBox.y -= deltaY;
+  panGesture = { x: event.clientX, y: event.clientY };
+  $('#plot').setAttribute('viewBox', `${state.viewBox.x} ${state.viewBox.y} ${state.viewBox.width} ${state.viewBox.height}`);
+});
+function finishPan() {
+  if (!panGesture) return;
+  panGesture = null;
+  $('#plot').classList.remove('panning');
+  save();
+}
+$('#plot').addEventListener('pointerup', finishPan);
+$('#plot').addEventListener('pointercancel', finishPan);
 $('#word-a').addEventListener('change', renderSimilarity); $('#word-b').addEventListener('change', renderSimilarity);
 $('#plot').addEventListener('click', () => { state.selected = []; render(); });
 $('#clear-selection').addEventListener('click', () => { state.selected = []; render(); });
@@ -533,6 +584,7 @@ $('#reset-btn').addEventListener('click', () => {
   if (!confirm('Reset the composition to the sample text? Your uploaded shapes will be kept.')) return;
   state.corpus = defaultText; state.embeddingOptions = { ...defaultEmbeddingOptions }; state.supplementalCorpus = '';
   state.items = embed(defaultText, state.embeddingOptions); state.selected = []; $('#corpus').value = state.corpus;
+  state.viewBox = { x: 0, y: 0, width: 800, height: 600 };
   syncEmbeddingControls(); save(); render();
 });
 $('#upload').addEventListener('change', async (event) => {
@@ -565,6 +617,7 @@ try {
       };
     }
     state.supplementalCorpus = typeof stored.supplementalCorpus === 'string' ? stored.supplementalCorpus : '';
+    if (stored.viewBox && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(stored.viewBox[key])) && stored.viewBox.width >= 267 && stored.viewBox.width <= 1600 && stored.viewBox.height > 0) state.viewBox = stored.viewBox;
     // Re-sanitize stored uploads before inserting them into the document.
     state.uploads = (Array.isArray(stored.uploads) ? stored.uploads : []).flatMap((upload) => {
       try {

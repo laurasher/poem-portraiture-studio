@@ -50,6 +50,13 @@
 #supplemental-wrap>textarea{height:100px;margin:0}
 #embedding-model-label{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
 @media(max-width:600px){.embedding-settings{grid-template-columns:1fr}.embedding-settings>label:not(.corpus-only){align-self:auto}.embedding-settings>select{grid-column:1}.canvas-toolbar>div:first-child{min-width:0}.toolbar-muted{display:block;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.zoom-controls{position:absolute;right:14px;bottom:14px;z-index:2;display:flex;align-items:center;gap:3px;padding:4px;background:#fff;border:1px solid #e8ebe3;border-radius:5px;box-shadow:0 2px 8px #34433412}
+.zoom-controls button{width:28px;height:27px;padding:0;border:0;border-radius:3px;background:transparent;color:#71816d;font-size:17px}
+.zoom-controls button:hover{background:#f0f3eb}
+.zoom-controls output{min-width:42px;text-align:center;color:#879183;font-size:9px}
+#plot{touch-action:none;cursor:grab}
+#plot.panning{cursor:grabbing}
+@media(max-width:600px){.zoom-controls{right:7px;bottom:7px}.zoom-controls button{width:25px;height:25px}}
 
 html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;height:100dvh}
