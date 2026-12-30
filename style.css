@@ -19,6 +19,20 @@
 .library-item .library-folder-select{width:100%;padding:6px 4px;font-size:9px}
 .library-item>button{width:22px;height:22px;top:2px;right:2px;border-radius:50%;background:#fff;border:1px solid #eee6e2;line-height:1}
 @media(max-width:600px){.random-folder-label{margin-top:8px}.folder-form{flex-wrap:wrap}.folder-form label{width:100%}.folder-form input{min-width:120px}}
+.folder-form{align-items:center;padding:11px 12px;background:#f4f6ef;border:1px solid #e9eee4;border-radius:5px}
+.folder-form label{flex:none}
+.folder-form input{height:36px;padding:8px 10px;background:#fff}
+.folder-form .button{height:36px;padding:0 12px}
+.library-grid{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:3px 8px;padding:6px 0}
+.library-folder-heading{margin:12px 0 3px;padding:0 3px 5px;border:0;color:#879183;font-size:9px;letter-spacing:1px;text-transform:uppercase}
+.library-item{display:grid;grid-template-columns:30px minmax(55px,1fr) minmax(65px,78px) 20px;gap:6px;min-width:0;align-items:center;padding:5px 6px;text-align:left;background:transparent;border:0;border-radius:5px;color:#687263;font-size:10px}
+.library-item:hover{background:#f5f6f0}
+.library-item svg{width:25px;height:25px;margin:0}
+.library-item .library-shape-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#566251}
+.library-item .library-folder-select{width:100%;min-width:0;padding:6px 5px;background:#fff;border-color:#e9ede5;font-size:9px}
+.library-item>button{position:static;width:22px;height:22px;padding:0;background:transparent;border:0;color:#a6afa2;font-size:16px}
+.library-item>button:hover{background:#fbf1ed;color:#bd8068}
+@media(max-width:600px){.folder-form{padding:9px}.library-grid{grid-template-columns:1fr}.library-item{grid-template-columns:30px minmax(55px,1fr) minmax(65px,110px) 20px}}
 
 html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;height:100dvh}
