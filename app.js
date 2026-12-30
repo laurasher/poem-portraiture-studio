@@ -315,6 +315,7 @@ function renderMappings() {
 function renderProperties() {
   const items = state.selected.map((index) => state.items[index]).filter(Boolean);
   const first = items[0];
+  $('#randomize-appearance').disabled = !state.items.length;
   $('#selection-title').textContent = items.length > 1 ? `${items.length} shapes selected` : first ? first.word : 'No shape selected';
   $('#property-body').style.opacity = first ? '1' : '.45';
   $('#property-body').querySelectorAll('input, select, button').forEach((el) => { el.disabled = !first || (el.id === 'shape-select' && !shapes.length); });
@@ -564,6 +565,13 @@ function randomizePairings() {
   state.items.forEach((item) => { item.shape = candidates[Math.floor(Math.random() * candidates.length)].id; });
   save(); render();
 }
+function randomizeAppearance() {
+  state.items.forEach((item) => {
+    item.scale = Math.round(50 + Math.random() * 100);
+    item.rotation = Math.round(-180 + Math.random() * 360);
+  });
+  save(); render();
+}
 $('#folder-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const input = $('#folder-name');
@@ -580,6 +588,7 @@ $('#folder-form').addEventListener('submit', (event) => {
 });
 $('#randomize').addEventListener('click', randomizePairings);
 $('#expanded-randomize').addEventListener('click', randomizePairings);
+$('#randomize-appearance').addEventListener('click', randomizeAppearance);
 $('#expand-pairings').addEventListener('click', () => {
   $('#pairings-dialog').showModal();
   $('#pairings-dialog').querySelector('.mapping-shape-select')?.focus();

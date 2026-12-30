@@ -14,7 +14,8 @@ Select a word on the canvas, in the pairings list, or on the embedding map to
 choose its shape and edit its appearance. Shift-click to select multiple shapes,
 or use **Select all**. Use the canvas zoom controls or mouse wheel to zoom, drag
 an empty area to pan, and reset the view with the reset button. Randomize
-pairings to try a new combination.
+pairings to try a new combination, or randomize scale and rotation across the
+whole composition from the properties panel.
 
 Use the arrows on the side panels to collapse them, and the arrows at the
 edges of the composition to reopen them. On narrow screens, the panels open

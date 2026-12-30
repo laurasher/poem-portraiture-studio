@@ -29,6 +29,7 @@
 .library-item:hover{background:#f5f6f0}
 .library-item svg{width:25px;height:25px;margin:0}
 .library-item .library-shape-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#566251}
+.random-appearance{width:100%;margin-top:14px}
 .library-item .library-folder-select{width:100%;min-width:0;padding:6px 5px;background:#fff;border-color:#e9ede5;font-size:9px}
 .library-item>button{position:static;width:22px;height:22px;padding:0;background:transparent;border:0;color:#a6afa2;font-size:16px}
 .library-item>button:hover{background:#fbf1ed;color:#bd8068}
