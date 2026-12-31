@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Poem Portraiture</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Poem Portraiture"><span class="brand-mark">✳</span><span>Poem Portraiture<small>WORD PORTRAIT STUDIO</small></span></a>
+    <div class="top-divider"></div>
+    <div class="project"><span class="project-icon">✳</span><span><strong>Untitled composition</strong><small>STUDIO</small></span><span class="chevron">⌄</span></div>
+    <div class="top-actions"><span class="saved" id="save-status" role="status" aria-live="polite"><span>●</span> Saved locally</span><button class="button button-outline" id="save-btn" aria-label="Save workspace">Save workspace</button><button class="button button-outline" id="reset-btn" aria-label="Reset">↺ <span>Reset</span></button><button class="button button-dark" id="export-open" aria-label="Export artwork">↗ <span>Export <span class="export-suffix">artwork</span></span></button></div>
+  </header>
+
+  <main class="workspace">
+    <aside class="left-panel" id="left-panel" aria-label="Words and shape pairings">
+      <div class="panel-heading"><div class="section-label">YOUR PROCESS <span>01 — 03</span></div><button class="panel-arrow" id="toggle-left" aria-controls="left-panel" aria-expanded="true" aria-label="Collapse words panel" title="Collapse words panel">‹</button></div>
+      <nav class="steps" aria-label="Studio sections">
+        <button class="step" data-panel="text"><span class="step-number">01</span><span><b>Text &amp; embedding</b><small>Corpus and vectors</small></span><span class="step-arrow">↗</span></button>
+        <button class="step active" data-panel="studio"><span class="step-number">02</span><span><b>Shape studio</b><small>Arrange word shapes</small></span><span class="step-arrow">↗</span></button>
+        <button class="step" data-panel="library"><span class="step-number">03</span><span><b>Shape library</b><small>Manage SVG shapes</small></span><span class="step-arrow">↗</span></button>
+      </nav>
+      <div class="sidebar-section mappings-head"><div class="section-label">WORD PAIRINGS <span id="pair-count"></span><button class="expand-pairings" id="expand-pairings" aria-label="Expand word pairings" title="Expand word pairings">⛶</button></div><label class="random-folder-label" for="random-folder">Assign from</label><select id="random-folder" aria-label="Folder for random assignment"></select><button id="randomize" class="randomize">Randomize pairings <span>↻</span></button></div>
+      <div class="mapping-list" id="mapping-list"></div>
+      <div class="sidebar-foot"><span id="sidebar-word-count"></span><span>WORDS IN COMPOSITION</span></div>
+    </aside>
+
+    <section class="center" aria-label="Composition">
+      <div class="canvas-toolbar"><div><span class="toolbar-active">✥</span><span class="toolbar-separator"></span><strong>Composition</strong><span class="toolbar-muted" id="embedding-model-label"></span></div><div><button id="text-shortcut">Edit text</button><span class="toolbar-separator"></span><button id="toggle-word-labels" aria-pressed="true">Hide words</button><span class="toolbar-separator"></span><button id="select-all">Select all</button></div></div>
+      <div class="artboard-wrap"><div class="artboard" id="artboard"><div class="artboard-corner top-left"></div><div class="artboard-corner top-right"></div><div class="artboard-corner bottom-left"></div><div class="artboard-corner bottom-right"></div><div class="artboard-label">COMPOSITION</div><svg id="plot" viewBox="0 0 800 600" aria-label="Word embedding composition"></svg><div class="axis-label axis-x">DIMENSION 01 →</div><div class="axis-label axis-y">DIMENSION 02 →</div><div class="zoom-controls" aria-label="Composition zoom controls"><button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-level">100%</output><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-reset" aria-label="Reset zoom and pan">↺</button></div></div></div>
+      <div class="canvas-footer"><span><span class="dot"></span> LIVE COMPOSITION</span><span id="canvas-count"></span></div>
+    </section>
+
+    <aside class="right-panel" id="right-panel" aria-label="Shape properties">
+      <div class="panel-heading panel-heading-right"><button class="panel-arrow" id="toggle-right" aria-controls="right-panel" aria-expanded="true" aria-label="Collapse properties panel" title="Collapse properties panel">›</button></div>
+      <div class="selection-card"><span class="selection-icon">✳</span><span><small>YOUR SELECTION</small><strong id="selection-title">No shape selected</strong></span><button id="clear-selection" aria-label="Clear selection">×</button></div>
+      <button id="randomize-appearance" class="button button-outline random-appearance" type="button">↻ Randomize scale &amp; rotation</button>
+      <div class="property-body" id="property-body">
+        <div class="control-heading">APPEARANCE <span>✧</span></div>
+        <label class="control-label" for="shape-select">Shape <span>LIBRARY</span></label><select id="shape-select"></select><button id="select-same-shape" class="text-link" type="button">Select all of this shape <span>↗</span></button>
+        <div class="range-control"><label for="scale">Scale <output id="scale-value">100%</output></label><input id="scale" type="range" min="0" max="200" value="100"></div>
+        <div class="range-control"><label for="rotation">Rotation <output id="rotation-value">0°</output></label><input id="rotation" type="range" min="-180" max="180" value="0"></div>
+        <div class="range-control"><label for="opacity">Opacity <output id="opacity-value">100%</output></label><input id="opacity" type="range" min="0" max="100" value="100"></div>
+        <div class="color-heading">Color</div><div class="palette" id="palette"></div><label class="custom-color"><input id="color" type="color" value="#d97961"> Custom color</label>
+      </div>
+      <div class="mini-section"><div class="control-heading">EMBEDDING MAP <span>↗</span></div><p>Word positions in 2D space.</p><svg id="mini-map" viewBox="0 0 240 130" aria-label="Embedding navigation map"></svg><div class="mini-legend"><span><i></i> WORD POSITION</span><span>2D SPACE</span></div><button class="text-link" id="similarity-open">Word similarity <span>↗</span></button></div>
+    </aside>
+    <button class="panel-arrow panel-reopen panel-reopen-left" id="reopen-left" aria-controls="left-panel" aria-expanded="false" aria-label="Expand words panel" title="Expand words panel" hidden>›</button>
+    <button class="panel-arrow panel-reopen panel-reopen-right" id="reopen-right" aria-controls="right-panel" aria-expanded="false" aria-label="Expand properties panel" title="Expand properties panel" hidden>‹</button>
+  </main>
+
+  <dialog id="pairings-dialog" class="pairings-dialog"><div class="pairings-dialog-head"><div><div class="eyebrow"><span class="dot"></span> WORD PAIRINGS</div><h2>Pair words with shapes</h2><p id="expanded-pair-count"></p></div><div class="pairings-dialog-actions"><button id="expanded-randomize" class="button button-outline">Randomize</button><button class="close-dialog" aria-label="Close">×</button></div></div><div class="mapping-list expanded-mapping-list" id="mapping-list-expanded"></div></dialog>
+  <dialog id="text-dialog" class="embedding-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> STEP 01</div><h2>Text embedding</h2><p>Choose how your text becomes a two-dimensional map.</p></div><button class="close-dialog" aria-label="Close">×</button></div><label class="dialog-label" for="corpus">YOUR TEXT CORPUS</label><textarea id="corpus" placeholder="Paste or write your text here..."></textarea><div class="embedding-settings"><label for="embedding-model">Embedding model</label><select id="embedding-model"><option value="ppmi">PPMI co-occurrence · local</option><option value="skipgram">Skip-gram (Word2Vec-style) · local</option></select><p id="model-description">Builds word vectors from weighted word co-occurrences in your text.</p><label for="decomposition">2D decomposition</label><select id="decomposition"><option value="pca">PCA — linear projection</option><option value="tsne">t-SNE — neighborhood preserving</option></select><p>Both projections run locally. t-SNE can take longer on larger vocabularies.</p><div class="embedding-range"><label for="context-window">Context window <output id="context-value">3 words</output></label><input id="context-window" type="range" min="1" max="5" value="3"></div><label for="vocabulary-limit">Maximum vocabulary</label><select id="vocabulary-limit"><option value="60">60 most frequent words</option><option value="120">120 most frequent words</option><option value="180" selected>180 most frequent words</option></select><label class="corpus-only"><input type="checkbox" id="corpus-only" checked> Train on this corpus only</label><div id="supplemental-wrap" hidden><label class="dialog-label" for="supplemental-corpus">SUPPLEMENTAL TRAINING TEXT</label><textarea id="supplemental-corpus" class="supplemental-corpus" placeholder="Add optional text to train alongside your corpus..."></textarea><p>Only text entered here is added; no pretrained model or external data is used.</p></div></div><div class="dialog-note">This studio trains embeddings in your browser. Model, decomposition, context window, vocabulary limit, and training source are saved with your composition.</div><div class="dialog-actions"><span id="text-status"></span><button class="button button-dark" id="generate">Create embedding &nbsp; ↗</button></div></dialog>
+  <dialog id="library-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> STEP 03</div><h2>Shape library</h2><p>Manage uploaded SVG shapes and folders.</p></div><button class="close-dialog" aria-label="Close">×</button></div><form id="folder-form" class="folder-form"><label for="folder-name">NEW FOLDER</label><input id="folder-name" maxlength="40" placeholder="Folder name" required><button class="button button-outline" type="submit">Create folder</button></form><div id="folder-status" class="dialog-note" aria-live="polite"></div><div class="library-grid" id="library-grid"></div><label class="upload-button">＋ &nbsp; Upload SVG shapes<input type="file" id="upload" accept=".svg,image/svg+xml" multiple hidden></label><p class="dialog-note">Uploaded shapes are stored in this browser. Simple SVG paths and shapes work best.</p><p id="upload-status" class="dialog-note"></p></dialog>
+  <dialog id="similarity-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> WORD SIMILARITY</div><h2>Compare word vectors</h2><p>Compare the direction of two word vectors.</p></div><button class="close-dialog" aria-label="Close">×</button></div><div class="compare-fields"><label>FIRST WORD<select id="word-a"></select></label><span>↔</span><label>SECOND WORD<select id="word-b"></select></label></div><div class="similarity-result"><small>COSINE SIMILARITY</small><strong id="similarity-value">—</strong><p>Calculated from the two-dimensional embedding vectors.</p></div></dialog>
+  <dialog id="export-dialog"><div class="dialog-header"><div><div class="eyebrow"><span class="dot"></span> EXPORT</div><h2>Export artwork</h2><p>SVG or high-resolution PNG with transparent background.</p></div><button class="close-dialog" aria-label="Close">×</button></div><div class="export-options"><button id="export-svg"><b>SVG</b><span>Scalable vector artwork<small>Transparent background</small></span>↗</button><button id="export-png"><b>PNG</b><span>High-resolution image<small>Transparent background</small></span>↗</button></div></dialog>
+  <script src="app.js"></script>
+</body>
+</html>
